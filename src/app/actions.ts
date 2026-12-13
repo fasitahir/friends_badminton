@@ -1,46 +1,37 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getIsAdmin } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
-import { cookies } from "next/headers";
+import { getAdmin, getIsAdmin, createAdminSession, deleteAdminSession } from "@/lib/auth";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function login(formData: FormData) {
-  const username = formData.get("username") as string;
-  const password = formData.get("password") as string;
+  const username = formData.get("username");
+  const password = formData.get("password");
 
-  if (!username || !password) {
+  if (typeof username !== "string" || typeof password !== "string" || !username || !password) {
     return { error: "Username and password are required" };
   }
 
-  const supabase = await createClient();
-  
-  const { data: admin, error } = await supabase
-    .from("admins")
-    .select("id, username, role")
-    .eq("username", username)
-    .eq("password", password)
-    .single();
+  const supabase = createAdminClient();
 
+  // Password is checked inside Postgres against a bcrypt hash (migration 014).
+  const { data, error } = await supabase.rpc("verify_admin_login", {
+    p_username: username.trim(),
+    p_password: password,
+  });
+
+  const admin = Array.isArray(data) ? data[0] : null;
   if (error || !admin) {
     return { error: "Invalid username or password" };
   }
 
-  const cookieStore = await cookies();
-  cookieStore.set("admin_auth", JSON.stringify({ id: admin.id, username: admin.username, role: admin.role }), {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 30, // 30 days
-  });
+  await createAdminSession({ id: admin.id, username: admin.username, role: admin.role });
 
   return { success: true };
 }
 
 export async function logout() {
-  const cookieStore = await cookies();
-  cookieStore.delete("admin_auth");
+  await deleteAdminSession();
 }
 import {
   playerSchema,
@@ -54,7 +45,7 @@ import {
 export async function createPlayer(formData: FormData) {
   if (!(await getIsAdmin())) return { error: "Unauthorized" };
 
-  const supabase = await createClient();
+  const supabase = createAdminClient();
 
   const hasLeft = formData.get("has_left") === "on";
   const leftAtRaw = formData.get("left_at");
@@ -88,7 +79,7 @@ export async function createPlayer(formData: FormData) {
 export async function updatePlayer(id: string, formData: FormData) {
   if (!(await getIsAdmin())) return { error: "Unauthorized" };
 
-  const supabase = await createClient();
+  const supabase = createAdminClient();
 
   const hasLeft = formData.get("has_left") === "on";
   const leftAtRaw = formData.get("left_at");
@@ -127,7 +118,7 @@ export async function updatePlayer(id: string, formData: FormData) {
 export async function deletePlayer(id: string) {
   if (!(await getIsAdmin())) return { error: "Unauthorized" };
 
-  const supabase = await createClient();
+  const supabase = createAdminClient();
 
   const { error } = await supabase.from("players").delete().eq("id", id);
 
@@ -146,7 +137,7 @@ export async function deletePlayer(id: string) {
 export async function createSession(formData: FormData) {
   if (!(await getIsAdmin())) return { error: "Unauthorized" };
 
-  const supabase = await createClient();
+  const supabase = createAdminClient();
 
   const parsed = sessionSchema.safeParse({
     name: formData.get("name"),
@@ -176,7 +167,7 @@ export async function createSession(formData: FormData) {
 export async function updateSession(id: string, formData: FormData) {
   if (!(await getIsAdmin())) return { error: "Unauthorized" };
 
-  const supabase = await createClient();
+  const supabase = createAdminClient();
 
   const parsed = sessionSchema.safeParse({
     name: formData.get("name"),
@@ -205,7 +196,7 @@ export async function updateSession(id: string, formData: FormData) {
 export async function deleteSession(id: string) {
   if (!(await getIsAdmin())) return { error: "Unauthorized" };
 
-  const supabase = await createClient();
+  const supabase = createAdminClient();
 
   const { error } = await supabase.rpc("delete_session_with_elo", {
     p_session_id: id,
@@ -227,7 +218,7 @@ export async function deleteSession(id: string) {
 export async function createTeam(sessionId: string, name: string, playerIds: string[]) {
   if (!(await getIsAdmin())) return { error: "Unauthorized" };
 
-  const supabase = await createClient();
+  const supabase = createAdminClient();
 
   // Create team
   const { data: team, error: teamError } = await supabase
@@ -265,7 +256,7 @@ export async function createTeam(sessionId: string, name: string, playerIds: str
 export async function deleteTeam(teamId: string, sessionId: string) {
   if (!(await getIsAdmin())) return { error: "Unauthorized" };
 
-  const supabase = await createClient();
+  const supabase = createAdminClient();
 
   const { error } = await supabase.from("teams").delete().eq("id", teamId);
 
@@ -286,7 +277,7 @@ export async function createPair(
 ) {
   if (!(await getIsAdmin())) return { error: "Unauthorized" };
 
-  const supabase = await createClient();
+  const supabase = createAdminClient();
 
   if (player2Id && player1Id === player2Id) {
     return { error: "A player cannot be paired with themselves" };
@@ -323,7 +314,7 @@ export async function createPair(
 export async function deletePair(pairId: string, sessionId: string) {
   if (!(await getIsAdmin())) return { error: "Unauthorized" };
 
-  const supabase = await createClient();
+  const supabase = createAdminClient();
 
   // Check if pair is used in any match_games
   const { data: matchCount } = await supabase
@@ -359,7 +350,7 @@ export async function createMatch(data: {
 }) {
   if (!(await getIsAdmin())) return { error: "Unauthorized" };
 
-  const supabase = await createClient();
+  const supabase = createAdminClient();
 
   const parsed = matchSchema.safeParse(data);
   if (!parsed.success) {
@@ -390,9 +381,8 @@ export async function createMatch(data: {
     return { error: matchError.message };
   }
 
-  const { getAdmin } = await import("@/lib/auth");
   const admin = await getAdmin();
-  if (admin && admin.id && admin.id !== "legacy-admin") {
+  if (admin) {
     await supabase.from("matches").update({ created_by: admin.id }).eq("id", matchId);
   }
 
@@ -406,7 +396,7 @@ export async function createMatch(data: {
 export async function deleteMatch(matchId: string, sessionId: string) {
   if (!(await getIsAdmin())) return { error: "Unauthorized" };
 
-  const supabase = await createClient();
+  const supabase = createAdminClient();
 
   const { error } = await supabase.rpc("delete_match_with_elo", {
     p_match_id: matchId,
@@ -438,7 +428,7 @@ export async function updateMatch(
 ) {
   if (!(await getIsAdmin())) return { error: "Unauthorized" };
 
-  const supabase = await createClient();
+  const supabase = createAdminClient();
 
   const parsed = matchSchema.safeParse(data);
   if (!parsed.success) {
@@ -469,9 +459,8 @@ export async function updateMatch(
     return { error: matchError.message };
   }
 
-  const { getAdmin } = await import("@/lib/auth");
   const admin = await getAdmin();
-  if (admin && admin.id && admin.id !== "legacy-admin") {
+  if (admin) {
     await supabase.from("matches").update({ 
       updated_by: admin.id,
       updated_at: new Date().toISOString()
@@ -501,7 +490,7 @@ export async function snapshotMonth(yearMonth: string) {
     return { error: "Invalid month format. Use YYYY-MM." };
   }
 
-  const supabase = await createClient();
+  const supabase = createAdminClient();
 
   // Derive date range
   const [year, month] = yearMonth.split("-").map(Number);
@@ -616,7 +605,7 @@ export async function snapshotMonth(yearMonth: string) {
 export async function deleteMonthlySnapshot(month: string) {
   if (!(await getIsAdmin())) return { error: "Unauthorized" };
 
-  const supabase = await createClient();
+  const supabase = createAdminClient();
   const { error } = await supabase
     .from("monthly_snapshots")
     .delete()
@@ -649,7 +638,7 @@ export async function saveSessionSchedule(
 ) {
   if (!(await getIsAdmin())) return { error: "Unauthorized" };
 
-  const supabase = await createClient();
+  const supabase = createAdminClient();
 
   // Delete existing schedule for this session
   const { error: delErr } = await supabase
@@ -712,7 +701,7 @@ export async function saveSessionSchedule(
 export async function deleteSessionSchedule(sessionId: string) {
   if (!(await getIsAdmin())) return { error: "Unauthorized" };
 
-  const supabase = await createClient();
+  const supabase = createAdminClient();
   const { error } = await supabase
     .from("session_schedule")
     .delete()

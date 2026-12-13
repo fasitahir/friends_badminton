@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { SessionDetail } from "@/components/sessions/session-detail";
 import { getIsAdmin, getIsSuperAdmin } from "@/lib/auth";
 import { getSessionSchedule } from "@/lib/data";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -47,7 +48,7 @@ export default async function SessionDetailPage({
   const { data: matches } = await supabase
     .from("matches")
     .select(
-      "*, team1:teams!matches_team1_id_fkey(*), team2:teams!matches_team2_id_fkey(*), winning_team:teams!matches_winning_team_id_fkey(*), created_by_admin:admins!matches_created_by_fkey(id, username), updated_by_admin:admins!matches_updated_by_fkey(id, username)"
+      "*, team1:teams!matches_team1_id_fkey(*), team2:teams!matches_team2_id_fkey(*), winning_team:teams!matches_winning_team_id_fkey(*)"
     )
     .eq("session_id", id)
     .order("created_at", { ascending: false });
@@ -96,9 +97,33 @@ export default async function SessionDetailPage({
       .map((tm) => tm.player),
   }));
 
+  // The admins table is private: only superadmins see who recorded/edited a
+  // match, and the usernames are looked up server-side with the admin client.
+  const adminNames = new Map<string, string>();
+  if (isSuperAdmin) {
+    const adminIds = [
+      ...new Set(
+        (matches || [])
+          .flatMap((m) => [m.created_by, m.updated_by])
+          .filter((v): v is string => typeof v === "string")
+      ),
+    ];
+    if (adminIds.length > 0) {
+      const { data: admins } = await createAdminClient()
+        .from("admins")
+        .select("id, username")
+        .in("id", adminIds);
+      for (const a of admins || []) adminNames.set(a.id, a.username);
+    }
+  }
+  const adminRef = (id: string | null) =>
+    id && adminNames.has(id) ? { id, username: adminNames.get(id)! } : null;
+
   // Attach games to matches
   const matchesWithGames = (matches || []).map((match) => ({
     ...match,
+    created_by_admin: adminRef(match.created_by),
+    updated_by_admin: adminRef(match.updated_by),
     games: (matchGames || []).filter((g) => g.match_id === match.id),
   }));
 

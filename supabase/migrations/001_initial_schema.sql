@@ -109,7 +109,6 @@ CREATE TABLE admins (
 ALTER TABLE admins ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Allow all access to admins" ON admins FOR ALL USING (true) WITH CHECK (true);
 
-INSERT INTO admins (username, password) VALUES
-  ('fasitahir', 'fasitahir@404'),
-  ('rafay', 'rafay@500'),
-  ('abdulrehman', 'adbdulrehman@200');
+-- Admin accounts are not seeded here. After running all migrations, create
+-- them in the SQL editor with: SELECT set_admin_password('name', 'password');
+-- (see migration 014).

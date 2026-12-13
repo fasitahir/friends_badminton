@@ -4,7 +4,7 @@ A modern web application for tracking badminton matches and generating detailed 
 
 ## Tech Stack
 
-- **Next.js 15** (App Router) + **TypeScript**
+- **Next.js 16** (App Router) + **TypeScript**
 - **Tailwind CSS v4** + **shadcn/ui**
 - **Supabase** (PostgreSQL)
 - **Recharts** for data visualization
@@ -22,9 +22,13 @@ npm install
 
 1. Go to [supabase.com](https://supabase.com) and create a free project.
 2. Navigate to the **SQL Editor** in your Supabase dashboard.
-3. Run the migration file:
-   - Copy the contents of `supabase/migrations/001_initial_schema.sql` and execute it.
-4. (Optional) Run the seed file for sample data:
+3. Run every file in `supabase/migrations/` in numeric order (001 → 014).
+4. Create an admin account in the SQL editor:
+   ```sql
+   SELECT set_admin_password('your-username', 'a-long-password');
+   ```
+   Passwords are stored as bcrypt hashes. Run the same call to reset a password.
+5. (Optional) Run the seed file for sample data:
    - Copy the contents of `supabase/seed.sql` and execute it.
 
 ### 3. Configure Environment
@@ -35,7 +39,16 @@ cp .env.local.example .env.local
 
 Edit `.env.local` with your Supabase credentials:
 - `NEXT_PUBLIC_SUPABASE_URL` — from Project Settings → API
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY` — from Project Settings → API
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY` — from Project Settings → API (read-only under RLS)
+- `SUPABASE_SERVICE_ROLE_KEY` — from Project Settings → API; **server only**, used for all writes
+- `ADMIN_SESSION_SECRET` — 32+ random characters; signs the admin session cookie
+
+### Security model
+
+- The anon key can only `SELECT` public tables. The `admins` table and all
+  database functions are reachable only with the service-role key.
+- Admin login is verified in Postgres (`verify_admin_login`) and issues a signed,
+  httpOnly JWT cookie (`admin_session`). Every server action re-checks it.
 
 ### 4. Run
 
