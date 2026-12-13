@@ -114,6 +114,40 @@ const paths = {
   cloudOff: <Path d="M3 3l18 18M8.5 7.2A5.5 5.5 0 0 1 17 11h.5a3.5 3.5 0 0 1 2.4 6M17 19H7.5a4.5 4.5 0 0 1-1-8.9" />,
   note: <Path d="M6 4h9l3 3v13H6zM9 10h6M9 13.5h6M9 17h3.5" />,
   external: <Path d="M14 5h5v5M19 5l-8 8M18 14v5H5V6h5" />,
+  plus: <Path d="M12 5v14M5 12h14" />,
+  edit: <Path d="M4.5 19.5h4l10-10-4-4-10 10zM13 7l4 4" />,
+  clock: (
+    <>
+      <Circle cx="12" cy="12" r="8" />
+      <Path d="M12 7.5V12l3 2" />
+    </>
+  ),
+  minus: <Path d="M5 12h14" />,
+  trash: (
+    <>
+      <Path d="M5 7h14M10 7V4.5h4V7" />
+      <Path d="M7 7l1 13h8l1-13M10.5 11v5.5M13.5 11v5.5" />
+    </>
+  ),
+  lock: (
+    <>
+      <Path d="M6 11h12v9.5H6z" />
+      <Path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3" />
+    </>
+  ),
+  logout: (
+    <>
+      <Path d="M14 4.5h5v15h-5" />
+      <Path d="M10 8l-4 4 4 4M6 12h10" />
+    </>
+  ),
+  whistle: (
+    <>
+      <Path d="M3 10h9.5a5 5 0 1 1-4.6 7H6a3 3 0 0 1-3-3z" />
+      <Path d="M12.5 10V6.5h4" />
+      <Circle cx="13" cy="15" r="1.4" />
+    </>
+  ),
 } as const;
 
 export type IconName = keyof typeof paths;

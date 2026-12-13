@@ -42,7 +42,8 @@
             "image": "./assets/splash-icon-dark.png"
           }
         }
-      ]
+      ],
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true

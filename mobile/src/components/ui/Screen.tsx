@@ -1,7 +1,9 @@
+import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Animated, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CourtPull, PULL_THRESHOLD } from '@/components/CourtPull';
 import { TAB_BAR_HEIGHT } from '@/components/TabBar';
 import { useTheme } from '@/providers/ThemeProvider';
 import { hit, space } from '@/theme/tokens';
@@ -16,47 +18,86 @@ type Props = {
   onRefresh?: () => Promise<unknown>;
 };
 
-/** Every page: safe-area padding, the page background, optional pull-to-refresh. */
+/**
+ * Pull-to-refresh gesture, kept outside React state: it only takes over when
+ * the page is already at the top and the finger moves straight down.
+ */
+function createPull(setRefreshing: (v: boolean) => void) {
+  const value = new Animated.Value(0);
+  let scrollY = 0;
+  let busy = false;
+  let refresh: (() => Promise<unknown>) | undefined;
+
+  const settle = (toValue: number) => Animated.spring(value, { toValue, useNativeDriver: true, bounciness: 4, speed: 14 }).start();
+  // Resistance grows the further you pull, like stretching a net.
+  const stretch = (dy: number) => Math.min(130, Math.max(0, dy) * 0.55);
+
+  const run = async () => {
+    busy = true;
+    setRefreshing(true);
+    settle(PULL_THRESHOLD);
+    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    try {
+      // A short minimum so the rally reads as intentional, never a flicker.
+      await Promise.all([refresh?.(), new Promise((r) => setTimeout(r, 900))]);
+    } finally {
+      settle(0);
+      setRefreshing(false);
+      busy = false;
+    }
+  };
+
+  const responder = PanResponder.create({
+    onMoveShouldSetPanResponderCapture: (_, g) => !!refresh && !busy && scrollY <= 0 && g.dy > 8 && g.dy > Math.abs(g.dx) * 1.5,
+    onPanResponderMove: (_, g) => value.setValue(stretch(g.dy)),
+    onPanResponderRelease: (_, g) => (stretch(g.dy) >= PULL_THRESHOLD ? run() : settle(0)),
+    onPanResponderTerminate: () => settle(0),
+  });
+
+  return {
+    value,
+    responder,
+    setScrollY: (y: number) => {
+      scrollY = y;
+    },
+    setRefresh: (fn?: () => Promise<unknown>) => {
+      refresh = fn;
+    },
+  };
+}
+
+/** Every page: safe-area padding, the page background, optional branded pull-to-refresh. */
 export function Screen({ children, withTabBar, contentStyle, onRefresh }: Props) {
   const insets = useSafeAreaInsets();
   const { c } = useTheme();
   const [refreshing, setRefreshing] = useState(false);
-  const refresh = async () => {
-    setRefreshing(true);
-    try {
-      await onRefresh?.();
-    } finally {
-      setRefreshing(false);
-    }
-  };
+  const [pull] = useState(() => createPull(setRefreshing));
+  useEffect(() => pull.setRefresh(onRefresh), [pull, onRefresh]);
+
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: c.bg }}
-      contentContainerStyle={[
-        styles.content,
-        {
-          paddingTop: insets.top + space.md,
-          paddingBottom: (withTabBar ? TAB_BAR_HEIGHT + insets.bottom : insets.bottom) + space.xxl,
-        },
-        contentStyle,
-      ]}
-      showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
-      refreshControl={
-        onRefresh ? (
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={refresh}
-            tintColor={c.accent}
-            colors={[c.accent]}
-            progressBackgroundColor={c.surfaceRaised}
-            progressViewOffset={insets.top}
-          />
-        ) : undefined
-      }
-    >
-      {children}
-    </ScrollView>
+    <View style={{ flex: 1, backgroundColor: c.bg }} {...(onRefresh ? pull.responder.panHandlers : {})}>
+      {onRefresh ? <CourtPull pull={pull.value} refreshing={refreshing} top={insets.top} /> : null}
+      <Animated.View style={{ flex: 1, transform: [{ translateY: pull.value }] }}>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={[
+            styles.content,
+            {
+              paddingTop: insets.top + space.md,
+              paddingBottom: (withTabBar ? TAB_BAR_HEIGHT + insets.bottom : insets.bottom) + space.xxl,
+            },
+            contentStyle,
+          ]}
+          onScroll={(e) => pull.setScrollY(e.nativeEvent.contentOffset.y)}
+          scrollEventThrottle={16}
+          overScrollMode="never"
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {children}
+        </ScrollView>
+      </Animated.View>
+    </View>
   );
 }
 

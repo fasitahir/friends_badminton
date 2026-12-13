@@ -1,7 +1,9 @@
+import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { View } from 'react-native';
 import { SessionRow } from '@/components/SessionRow';
-import { PageHeader, Screen } from '@/components/ui/Screen';
+import { IconButton, PageHeader, Screen } from '@/components/ui/Screen';
+import { useAuth } from '@/providers/AuthProvider';
 import { EmptyState, ErrorState, LoadingBlocks } from '@/components/ui/States';
 import { Text } from '@/components/ui/Text';
 import type { Session } from '@/lib/core/types';
@@ -10,6 +12,7 @@ import { monthLabel } from '@/lib/format';
 
 export default function Sessions() {
   const { league, isLoading, error, refetch, refresh } = useLeague();
+  const { token } = useAuth();
 
   const groups = useMemo(() => {
     const map = new Map<string, Session[]>();
@@ -22,7 +25,11 @@ export default function Sessions() {
 
   return (
     <Screen withTabBar onRefresh={refresh}>
-      <PageHeader eyebrow={`${league?.sessions.length ?? 0} logged`} title="Sessions" />
+      <PageHeader
+        eyebrow={`${league?.sessions.length ?? 0} logged`}
+        title="Sessions"
+        right={token ? <IconButton icon="plus" label="New session" onPress={() => router.push('/new-session')} /> : undefined}
+      />
       {isLoading ? (
         <LoadingBlocks />
       ) : error ? (

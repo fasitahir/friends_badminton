@@ -10,8 +10,10 @@ import { useEffect } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BrandMark } from '@/components/Brand';
+import { OutboxSync } from '@/components/OutboxSync';
 import { Text } from '@/components/ui/Text';
 import { supabaseConfigured } from '@/lib/supabase';
+import { AuthProvider } from '@/providers/AuthProvider';
 import { ThemeProvider, useTheme } from '@/providers/ThemeProvider';
 
 SplashScreen.preventAutoHideAsync();
@@ -41,7 +43,9 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ThemeProvider>
         <QueryClientProvider client={queryClient}>
-          <Root />
+          <AuthProvider>
+            <Root />
+          </AuthProvider>
         </QueryClientProvider>
       </ThemeProvider>
     </SafeAreaProvider>
@@ -53,12 +57,15 @@ function Root() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <StatusBar style={c.scheme === 'dark' ? 'light' : 'dark'} />
+      {supabaseConfigured ? <OutboxSync /> : null}
       {supabaseConfigured ? (
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: 'slide_from_right' }}>
           <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
           <Stack.Screen name="player/[id]" />
           <Stack.Screen name="session/[id]" />
           <Stack.Screen name="settings" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="record" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="new-session" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         </Stack>
       ) : (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 14 }}>

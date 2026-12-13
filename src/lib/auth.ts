@@ -10,7 +10,7 @@ const COOKIE_NAME = "admin_session";
 const LEGACY_COOKIE_NAME = "admin_auth";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
 
-function getSecretKey(): Uint8Array {
+export function getSecretKey(): Uint8Array {
   const secret = process.env.ADMIN_SESSION_SECRET;
   if (!secret || secret.length < 32) {
     throw new Error(

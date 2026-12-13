@@ -1,8 +1,12 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
+import { useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { BrandMark } from '@/components/Brand';
 import { Card } from '@/components/ui/Card';
+import { Button, TextField, type TextInputRef } from '@/components/ui/Form';
+import { useOutbox } from '@/lib/outbox';
+import { useAuth } from '@/providers/AuthProvider';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
@@ -81,6 +85,8 @@ export default function Settings() {
         </Card>
       </View>
 
+      <AdminSection />
+
       <View style={{ gap: 10 }}>
         <Text variant="label">About</Text>
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
@@ -100,5 +106,91 @@ export default function Settings() {
         </Card>
       </View>
     </Screen>
+  );
+}
+
+/** Admins sign in here to record matches. Everyone else never needs an account. */
+function AdminSection() {
+  const { c } = useTheme();
+  const { admin, signIn, signOut } = useAuth();
+  const { items, needsSignIn } = useOutbox();
+  const waiting = items.length;
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const passwordRef = useRef<TextInputRef>(null);
+
+  const submit = async () => {
+    if (!username.trim() || !password) {
+      setError('Enter your username and password.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await signIn(username.trim(), password);
+      setPassword('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not sign in.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View style={{ gap: 10 }}>
+      <Text variant="label">Admin</Text>
+      {admin ? (
+        <Card style={{ gap: 14 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: c.winSoft, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="check" size={19} color={c.win} strokeWidth={2.2} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text variant="bodyStrong">Signed in as {admin.username}</Text>
+              <Text variant="caption">
+                {waiting
+                  ? `${waiting} ${waiting === 1 ? 'item' : 'items'} saved on this phone · uploads when online`
+                  : 'Everything is uploaded.'}
+              </Text>
+            </View>
+          </View>
+          <Button label="Sign out" tone="ghost" icon="logout" onPress={signOut} />
+        </Card>
+      ) : (
+        <Card style={{ gap: 14 }}>
+          <Text variant="caption">
+            {needsSignIn && waiting
+              ? `Sign in again to upload ${waiting} saved ${waiting === 1 ? 'item' : 'items'}.`
+              : 'Admins can record matches from the app. Use the same login as the website.'}
+          </Text>
+          <TextField
+            label="Username"
+            value={username}
+            onChangeText={setUsername}
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="username"
+            textContentType="username"
+            returnKeyType="next"
+            onSubmitEditing={() => passwordRef.current?.focus()}
+          />
+          <TextField
+            ref={passwordRef}
+            label="Password"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoComplete="password"
+            textContentType="password"
+            returnKeyType="go"
+            onSubmitEditing={submit}
+            error={error}
+          />
+          <Button label="Sign in" icon="lock" onPress={submit} loading={busy} />
+        </Card>
+      )}
+    </View>
   );
 }
