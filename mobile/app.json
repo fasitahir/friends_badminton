@@ -1,0 +1,52 @@
+{
+  "expo": {
+    "name": "Shuttle Stats",
+    "slug": "shuttle-stats",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "scheme": "shuttlestats",
+    "backgroundColor": "#F6F3EE",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.fasitahir.shuttlestats",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#141210",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-sqlite",
+      "expo-font",
+      "expo-system-ui",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F6F3EE",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 132,
+          "dark": {
+            "backgroundColor": "#0F0E0D",
+            "image": "./assets/splash-icon-dark.png"
+          }
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "owner": "fasitahir"
+  }
+}
