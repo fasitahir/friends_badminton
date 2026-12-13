@@ -16,7 +16,7 @@ function corsHeaders(request: Request): Record<string, string> {
   if (process.env.NODE_ENV !== "development" || !origin || !DEV_ORIGINS.has(origin)) return {};
   return {
     "Access-Control-Allow-Origin": origin,
-    "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "authorization, content-type",
     Vary: "Origin",
   };

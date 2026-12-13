@@ -3,86 +3,22 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMobileAdmin } from "@/lib/mobile-auth";
 import { json, preflight, readJson, revalidateAfterMatch, unauthorized } from "@/lib/mobile-api";
+import { buildGames, checkPlayers, checkSets, matchFields, type SetIn } from "@/lib/mobile-match";
 
 export const dynamic = "force-dynamic";
-
-const uuid = z.string().uuid();
-
-// Each set names its own players, so team matches can change pairs every set.
-const setSchema = z.object({
-  side1: z.array(uuid).min(1).max(2),
-  side2: z.array(uuid).min(1).max(2),
-  score1: z.number().int().min(0).max(99),
-  score2: z.number().int().min(0).max(99),
-});
 
 const bodySchema = z
   .object({
     /** Made on the phone when Save was pressed; the same upload is stored once. */
-    client_ref: uuid,
-    session_id: uuid,
-    match_type: z.enum(["doubles", "singles"]),
-    is_ranked: z.boolean().default(true),
-    best_of: z.number().int().min(1).max(15).refine((n) => n % 2 === 1, "Best of must be an odd number"),
-    sets: z.array(setSchema).min(1, "Add at least one set"),
+    client_ref: z.string().uuid(),
+    ...matchFields,
     /** Save even if an identical match is already in this session. */
     force: z.boolean().optional(),
   })
-  .superRefine((m, ctx) => {
-    const size = m.match_type === "doubles" ? 2 : 1;
-    if (m.sets.length > m.best_of) {
-      ctx.addIssue({ code: "custom", message: `A best of ${m.best_of} has at most ${m.best_of} sets` });
-    }
-    m.sets.forEach((s, i) => {
-      const n = i + 1;
-      if (s.side1.length !== size || s.side2.length !== size) {
-        ctx.addIssue({ code: "custom", message: `Set ${n}: pick ${size} player${size > 1 ? "s" : ""} per side` });
-      }
-      if (new Set([...s.side1, ...s.side2]).size !== s.side1.length + s.side2.length) {
-        ctx.addIssue({ code: "custom", message: `Set ${n}: a player can only be on court once` });
-      }
-      if (s.score1 === s.score2) {
-        ctx.addIssue({ code: "custom", message: `Set ${n}: a set can't end level` });
-      }
-    });
-  });
-
-type SetIn = z.infer<typeof setSchema>;
+  .superRefine(checkSets);
 
 export function OPTIONS(request: Request) {
   return preflight(request);
-}
-
-/**
- * Find this session's pair for these players, or create it. Matches the
- * website: doubles pairs store their two ids sorted; singles leave player2 empty.
- */
-async function pairFor(supabase: SupabaseClient, sessionId: string, ids: string[]): Promise<string> {
-  const [p1, p2] = ids.length === 2 ? [...ids].sort() : [ids[0], null];
-
-  const find = async () => {
-    let q = supabase.from("pairs").select("id").eq("session_id", sessionId).eq("player1_id", p1);
-    q = p2 ? q.eq("player2_id", p2) : q.is("player2_id", null);
-    const { data } = await q.limit(1).maybeSingle();
-    return data?.id as string | undefined;
-  };
-
-  const existing = await find();
-  if (existing) return existing;
-
-  const { data, error } = await supabase
-    .from("pairs")
-    .insert({ session_id: sessionId, player1_id: p1, player2_id: p2 })
-    .select("id")
-    .single();
-  if (data) return data.id;
-
-  // Another request created the same pair a moment ago.
-  if (error?.code === "23505") {
-    const again = await find();
-    if (again) return again;
-  }
-  throw new Error(error?.message ?? "Could not create pair");
 }
 
 /** Order-free description of a match's sets: who played whom and the score. */
@@ -149,15 +85,10 @@ export async function POST(request: Request) {
   const { data: already } = await supabase.from("matches").select("id").eq("client_ref", m.client_ref).maybeSingle();
   if (already) return json(request, { matchId: already.id, alreadySaved: true });
 
-  const playerIds = [...new Set(m.sets.flatMap((s) => [...s.side1, ...s.side2]))];
-  const [{ data: session }, { data: players }] = await Promise.all([
-    supabase.from("sessions").select("id").eq("id", m.session_id).maybeSingle(),
-    supabase.from("players").select("id").in("id", playerIds),
-  ]);
+  const { data: session } = await supabase.from("sessions").select("id").eq("id", m.session_id).maybeSingle();
   if (!session) return json(request, { error: "That session no longer exists." }, 404);
-  if ((players ?? []).length !== playerIds.length) {
-    return json(request, { error: "One of the players no longer exists." }, 400);
-  }
+  const missing = await checkPlayers(supabase, m.sets);
+  if (missing) return json(request, { error: missing }, 400);
 
   if (!m.force) {
     const same = await findSameMatch(supabase, m.session_id, m.sets);
@@ -173,19 +104,7 @@ export async function POST(request: Request) {
 
   let games;
   try {
-    games = [];
-    for (const [i, s] of m.sets.entries()) {
-      const pair1 = await pairFor(supabase, m.session_id, s.side1);
-      const pair2 = await pairFor(supabase, m.session_id, s.side2);
-      games.push({
-        game_number: i + 1,
-        pair1_id: pair1,
-        pair2_id: pair2,
-        pair1_score: s.score1,
-        pair2_score: s.score2,
-        winning_pair_id: s.score1 > s.score2 ? pair1 : pair2,
-      });
-    }
+    games = await buildGames(supabase, m.session_id, m.sets);
   } catch (err) {
     return json(request, { error: err instanceof Error ? err.message : "Could not prepare the sets" }, 500);
   }

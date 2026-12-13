@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
+import { LaurelFrame, LaurelMark } from '@/components/Awards';
 import { TierBadge } from '@/components/PlayerRow';
 import { Avatar } from '@/components/ui/Avatar';
 import { Card } from '@/components/ui/Card';
@@ -21,7 +22,7 @@ export default function PlayerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { c } = useTheme();
   const { width } = useWindowDimensions();
-  const { league, summaries, isLoading, error, refetch, refresh } = useLeague();
+  const { league, summaries, topperId, isLoading, error, refetch, refresh } = useLeague();
   const s = summaries.get(id);
 
   const extra = useMemo(() => {
@@ -58,7 +59,13 @@ export default function PlayerScreen() {
 
       {/* Identity */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: -28 }}>
-        <Avatar name={p.name} size={76} />
+        {p.id === topperId ? (
+          <LaurelFrame size={72}>
+            <Avatar name={p.name} size={72} ring={c.gold} />
+          </LaurelFrame>
+        ) : (
+          <Avatar name={p.name} size={76} />
+        )}
         <View style={{ flex: 1, gap: 6 }}>
           <Text variant="title" numberOfLines={2}>
             {p.name}
@@ -67,6 +74,14 @@ export default function PlayerScreen() {
             <TierBadge elo={p.elo_rating} />
             {p.is_temporary ? <Chip label="Guest" /> : null}
             {p.has_left ? <Chip label="Former player" /> : null}
+            {p.id === topperId ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: c.goldSoft }}>
+                <LaurelMark size={16} />
+                <Text style={{ fontFamily: fonts.bodySemibold, fontSize: 13 }} color={c.gold}>
+                  All-time No. 1
+                </Text>
+              </View>
+            ) : null}
           </View>
         </View>
       </View>

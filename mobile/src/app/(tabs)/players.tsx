@@ -14,7 +14,7 @@ type Filter = 'active' | 'guests' | 'left';
 
 export default function Players() {
   const { c } = useTheme();
-  const { summaries, isLoading, error, refetch, refresh } = useLeague();
+  const { summaries, topperId, isLoading, error, refetch, refresh } = useLeague();
   const [filter, setFilter] = useState<Filter>('active');
   const [query, setQuery] = useState('');
 
@@ -87,7 +87,7 @@ export default function Players() {
             <Text variant="label">Elo</Text>
           </View>
           {list.map((s, i) => (
-            <PlayerRow key={s.player.id} summary={s} rank={i + 1} />
+            <PlayerRow key={s.player.id} summary={s} rank={i + 1} topper={s.player.id === topperId} />
           ))}
         </View>
       ) : (

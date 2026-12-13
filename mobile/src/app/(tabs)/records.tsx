@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, View } from 'react-native';
+import { LaurelFrame, Medal } from '@/components/Awards';
 import { Avatar } from '@/components/ui/Avatar';
 import { Card } from '@/components/ui/Card';
 import { Icon, type IconName } from '@/components/ui/Icon';
@@ -49,6 +50,7 @@ export default function RecordsScreen() {
 
 function RecordCard({ def, entries }: { def: Def; entries: RecordEntry[] }) {
   const { c } = useTheme();
+  const { topperId } = useLeague();
   const [top, ...rest] = entries;
   const tint = def.tone === 'gold' ? c.gold : def.tone === 'accent' ? c.accent : c.inkSoft;
   const chip = def.tone === 'gold' ? c.goldSoft : def.tone === 'accent' ? c.accentSoft : c.surfaceSunk;
@@ -73,7 +75,20 @@ function RecordCard({ def, entries }: { def: Def; entries: RecordEntry[] }) {
         onPress={() => href && router.push({ pathname: '/player/[id]', params: { id: href } })}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}
       >
-        {!isPair ? <Avatar name={top.label} size={44} /> : null}
+        {!isPair && def.key === 'highestElo' && top.id === topperId ? (
+          <LaurelFrame size={42}>
+            <Avatar name={top.label} size={42} ring={c.gold} />
+          </LaurelFrame>
+        ) : !isPair ? (
+          <View>
+            <Avatar name={top.label} size={44} />
+            <View style={{ position: 'absolute', right: -7, bottom: -9 }}>
+              <Medal rank={1} size={18} />
+            </View>
+          </View>
+        ) : (
+          <Medal rank={1} size={24} />
+        )}
         <View style={{ flex: 1, gap: 2 }}>
           <Text variant="bodyStrong" numberOfLines={2}>
             {top.label}

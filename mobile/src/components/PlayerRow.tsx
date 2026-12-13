@@ -4,6 +4,7 @@ import type { PlayerSummary } from '@/lib/derive';
 import { tierFor } from '@/lib/tiers';
 import { useTheme } from '@/providers/ThemeProvider';
 import { fonts, radius } from '@/theme/tokens';
+import { LaurelMark, Medal, type MedalRank } from './Awards';
 import { Avatar } from './ui/Avatar';
 import { Icon } from './ui/Icon';
 import { Sparkline } from './ui/Stats';
@@ -35,7 +36,7 @@ export function TierBadge({ elo, compact }: { elo: number; compact?: boolean }) 
 }
 
 /** Tappable player row: avatar, name and tier, Elo with its recent line. */
-export function PlayerRow({ summary, rank }: { summary: PlayerSummary; rank?: number }) {
+export function PlayerRow({ summary, rank, topper }: { summary: PlayerSummary; rank?: number; topper?: boolean }) {
   const { c } = useTheme();
   const p = summary.player;
   return (
@@ -54,16 +55,23 @@ export function PlayerRow({ summary, rank }: { summary: PlayerSummary; rank?: nu
         backgroundColor: pressed ? c.surfaceSunk : 'transparent',
       })}
     >
-      {rank != null ? (
+      {rank != null && rank <= 3 ? (
+        <View style={{ width: 22, alignItems: 'center' }}>
+          <Medal rank={rank as MedalRank} size={16} />
+        </View>
+      ) : rank != null ? (
         <Text variant="mono" color={c.faint} style={{ width: 22, textAlign: 'right' }}>
           {String(rank).padStart(2, '0')}
         </Text>
       ) : null}
       <Avatar name={p.name} size={42} />
       <View style={{ flex: 1, gap: 2 }}>
-        <Text variant="bodyStrong" numberOfLines={1}>
-          {p.name}
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Text variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
+            {p.name}
+          </Text>
+          {topper ? <LaurelMark size={20} /> : null}
+        </View>
         <TierBadge elo={p.elo_rating} compact />
       </View>
       <Sparkline values={summary.eloHistory.slice(-12)} width={56} height={24} />
