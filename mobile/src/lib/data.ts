@@ -208,10 +208,20 @@ export function useLeague() {
     [league],
   );
 
+  // The all-time Elo leader among active regulars: the one who wears the laurel.
+  const topperId = useMemo(
+    () =>
+      league?.players
+        .filter((p) => !p.is_temporary && !p.has_left)
+        .reduce<Player | null>((best, p) => (!best || p.elo_rating > best.elo_rating ? p : best), null)?.id ?? null,
+    [league],
+  );
+
   return {
     ...query,
     league,
     summaries,
+    topperId,
     refresh,
     // With saved data on screen, a failed refresh is not an error worth showing.
     error: query.data ? null : query.error,

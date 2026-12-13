@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
-import { Crown } from '@/components/Awards';
+import { Crown, LaurelMark } from '@/components/Awards';
 import { CourtLines, Wordmark } from '@/components/Brand';
 import { Leaderboard, type BoardRow } from '@/components/Leaderboard';
 import { SessionRow } from '@/components/SessionRow';
@@ -247,9 +247,12 @@ function Figure({ label, value, sub, gold, onPress }: { label: string; value: st
         opacity: pressed ? 0.85 : 1,
       })}
     >
-      <Text variant="label" color={gold ? c.gold : c.muted}>
-        {label}
-      </Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Text variant="label" color={gold ? c.gold : c.muted}>
+          {label}
+        </Text>
+        {gold ? <LaurelMark size={20} /> : null}
+      </View>
       <Text variant="figure" color={gold ? c.gold : c.ink} numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </Text>
