@@ -47,6 +47,16 @@
     "experiments": {
       "typedRoutes": true
     },
-    "owner": "fasitahir"
+    "owner": "fasitahir",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "8fee5f82-f049-4016-8a31-0a34a4cd4048"
+      }
+    }
   }
 }
