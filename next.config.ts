@@ -22,10 +22,6 @@ const nextConfig: NextConfig = {
     optimizePackageImports: [
       "recharts",
       "lucide-react",
-      "@radix-ui/react-tabs",
-      "@radix-ui/react-select",
-      "@radix-ui/react-dialog",
-      "@radix-ui/react-tooltip",
     ],
   },
 

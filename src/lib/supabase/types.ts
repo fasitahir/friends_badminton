@@ -98,6 +98,38 @@ export type MatchWithDetails = Match & {
   updated_by_admin?: Admin | null;
 };
 
+/** Shape returned by getMatchesWithDetails(): matches with their sets, pairs and session date. */
+export type MatchWithGames = Match & {
+  session?: Pick<Session, "date"> | null;
+  games: (MatchGame & {
+    pair1: PairWithPlayers | null;
+    pair2: PairWithPlayers | null;
+  })[];
+};
+
+/** A player plus streak and recent-Elo data computed on the dashboard. */
+export type EnrichedPlayer = Player & {
+  winStreak: number;
+  lossStreak: number;
+  totalSets: number;
+  sparkline: number[];
+};
+
+/** All-time set record per player, shown beside the monthly leaderboard. */
+export type AllTimeStat = {
+  id: string;
+  name: string;
+  played: number;
+  won: number;
+  winRate: number;
+  winStreak: number;
+  lossStreak: number;
+  totalSets: number;
+  elo: number | null;
+  has_left?: boolean | null;
+  left_at?: string | null;
+};
+
 export type SessionWithDetails = Session & {
   teams: TeamWithMembers[];
   pairs: PairWithPlayers[];

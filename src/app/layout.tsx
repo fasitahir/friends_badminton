@@ -76,7 +76,6 @@ export default async function RootLayout({
     >
       <head>
         {/* Palette flash-prevention — runs synchronously before first paint */}
-        {/* eslint-disable-next-line @next/next/no-sync-scripts */}
         <script
           id="hm-palette-script"
           dangerouslySetInnerHTML={{ __html: PALETTE_SCRIPT }}

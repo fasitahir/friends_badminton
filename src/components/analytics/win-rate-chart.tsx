@@ -50,7 +50,7 @@ export default function WinRateChart({ data, height }: WinRateChartProps) {
             fontFamily: "var(--font-mono)",
             fontSize: "12px",
           }}
-          formatter={(value: any) => [`${value}%`, "WIN RATE"]}
+          formatter={(value) => [`${value}%`, "WIN RATE"]}
         />
         <Bar dataKey="winRate" radius={0}>
           {data.map((entry, index) => {

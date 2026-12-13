@@ -17,8 +17,8 @@ export default async function SchedulerPage() {
 
   return (
     <SchedulerClient
-      allPlayers={players as any[]}
-      sessions={sessions as any[]}
+      allPlayers={players}
+      sessions={sessions}
     />
   );
 }

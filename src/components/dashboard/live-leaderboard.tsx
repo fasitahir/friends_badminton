@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import { EloTrend } from "./elo-trend";
 import { Sparkline } from "./sparkline";
+import type { EnrichedPlayer } from "@/lib/supabase/types";
 import { Flame, Snowflake } from "lucide-react";
 import { getEloTier } from "@/lib/elo";
 
@@ -24,7 +25,7 @@ function getRankStyle(idx: number) {
   return "font-mono text-sm text-muted-foreground";
 }
 
-export function LiveLeaderboard({ players }: { players: any[] }) {
+export function LiveLeaderboard({ players }: { players: EnrichedPlayer[] }) {
   const sortedPlayers = [...players]
     .filter(p => p.elo_rating && !p.has_left)
     .sort((a, b) => b.elo_rating - a.elo_rating)
@@ -91,7 +92,6 @@ export function LiveLeaderboard({ players }: { players: any[] }) {
         )}
 
         {sortedPlayers.map((player, idx) => {
-          const isTopThree = idx < 3;
           const isRankOne = idx === 0;
           const isElite = player.elo_rating >= 700;
 

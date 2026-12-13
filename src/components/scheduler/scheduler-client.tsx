@@ -141,8 +141,6 @@ function PlayerCard({
 // ─── Match card ───────────────────────────────────────────────────────────────
 
 function MatchCard({ match }: { match: ScheduledMatch }) {
-  const tier1 = getEloTier(match.pair1.combinedElo / 2);
-  const tier2 = getEloTier(match.pair2.combinedElo / 2);
   const eloDiff = Math.abs(match.pair1.combinedElo - match.pair2.combinedElo);
   const fairness = eloDiff < 100 ? "Very Fair" : eloDiff < 200 ? "Fair" : "Slight Mismatch";
   const fairnessColor =

@@ -48,19 +48,19 @@ export function AnalyticsDashboard({ players, matches }: AnalyticsDashboardProps
   const [showTemp, setShowTemp] = useState(false);
 
   const tempCount = useMemo(
-    () => players.filter((p) => (p as any).is_temporary).length,
+    () => players.filter((p) => p.is_temporary).length,
     [players]
   );
 
   // Filter players & matches based on toggle
   const filteredPlayers = useMemo(
-    () => (showTemp ? players : players.filter((p) => !(p as any).is_temporary)),
+    () => (showTemp ? players : players.filter((p) => !p.is_temporary)),
     [players, showTemp]
   );
 
   const filteredMatches = useMemo(() => {
     if (showTemp) return matches;
-    const permIds = new Set(players.filter((p) => !(p as any).is_temporary).map((p) => p.id));
+    const permIds = new Set(players.filter((p) => !p.is_temporary).map((p) => p.id));
     return matches
       .map((m) => ({
         ...m,

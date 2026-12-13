@@ -166,7 +166,6 @@ export function generateRoundRobinSchedule(
 
   // Use Berger circle method for even number of pairs
   let circle = [...pairs];
-  const fixed = n % 2 === 0 ? null : null; // all even after pairing stage
   const rounds = n - 1;
   const perRound = Math.floor(n / 2);
 
@@ -334,7 +333,17 @@ export function generateSessionSchedule(players: Player[]): ScheduleSummary {
  * then generates an additional round-robin cycle of matches appended to the
  * end of the existing schedule.
  */
-export function extendSchedule(existingRows: any[]): ScheduleSummary {
+/** A session_schedule row with its player columns joined (see getSessionSchedule). */
+export type ScheduleRowWithPlayers = {
+  match_order?: number | null;
+  t1_player1: Player | null;
+  t1_player2: Player | null;
+  t2_player1: Player | null;
+  t2_player2: Player | null;
+  sitting_out: Player | null;
+};
+
+export function extendSchedule(existingRows: ScheduleRowWithPlayers[]): ScheduleSummary {
   const pairsMap = new Map<string, ScheduledPair>();
   let byePlayer: Player | null = null;
   const playersMap = new Map<string, Player>();
@@ -351,7 +360,7 @@ export function extendSchedule(existingRows: any[]): ScheduleSummary {
       playersMap.set(sittingOut.id, sittingOut);
     }
 
-    const addPair = (p1: any, p2: any) => {
+    const addPair = (p1: Player | null, p2: Player | null) => {
       if (!p1 || !p2) return;
       playersMap.set(p1.id, p1);
       playersMap.set(p2.id, p2);

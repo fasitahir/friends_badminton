@@ -68,7 +68,7 @@ export default async function SessionDetailPage({
           .from("team_members")
           .select("*, player:players(*)")
           .in("team_id", teamIds)
-      : Promise.resolve({ data: [] as any[] }),
+      : Promise.resolve({ data: [] }),
     supabase
       .from("pairs")
       .select("*, player1:players!pairs_player1_id_fkey(*), player2:players!pairs_player2_id_fkey(*)")
@@ -85,7 +85,7 @@ export default async function SessionDetailPage({
           `)
           .in("match_id", matchIds)
           .order("game_number")
-      : Promise.resolve({ data: [] as any[] }),
+      : Promise.resolve({ data: [] }),
     getSessionSchedule(id),
   ]);
 

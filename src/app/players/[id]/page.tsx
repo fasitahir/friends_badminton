@@ -79,7 +79,7 @@ export default async function PlayerProfilePage({
 
   const matchesWithDetails: MatchWithDetails[] = (matchesData || []).map(match => ({
     ...match,
-    games: (gamesData || []).filter((g: any) => g.match_id === match.id)
+    games: (gamesData || []).filter((g: { match_id: string }) => g.match_id === match.id)
   }));
 
   const matches = matchesWithDetails;
@@ -100,14 +100,6 @@ export default async function PlayerProfilePage({
 
   const avatarColor = getAvatarColor(player.name);
   const tier = getEloTier(player.elo_rating ?? 600);
-  const winStreak = recentSets.reduce((streak, set, i) => {
-    if (i > 0) return streak; // only check most recent
-    const won = set.winning_pair_id === set.pair1_id
-      ? (set.pair1?.player1_id === id || set.pair1?.player2_id === id)
-      : (set.pair2?.player1_id === id || set.pair2?.player2_id === id);
-    return won ? streak + 1 : streak;
-  }, 0);
-
   const currentElo = player.elo_rating ?? 600;
   let peakElo = currentElo;
   let tempElo = currentElo;

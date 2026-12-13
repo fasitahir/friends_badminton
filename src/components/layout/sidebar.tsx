@@ -13,7 +13,6 @@ import {
   LogIn,
   LogOut,
 } from "lucide-react";
-import { ThemeToggle } from "./theme-toggle";
 import { PaletteSwitcher } from "./palette-switcher";
 
 const navItems = [

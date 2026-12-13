@@ -1,4 +1,5 @@
 import { getPlayers, getMatchesWithDetails } from "@/lib/data";
+import type { MatchWithGames } from "@/lib/supabase/types";
 import { PlayerDirectory } from "@/components/players/player-directory";
 import { getIsAdmin } from "@/lib/auth";
 
@@ -17,14 +18,14 @@ export default async function PlayersPage() {
     getMatchesWithDetails(),
   ]);
 
-  const matches = (matchesData || []) as any[];
+  const matches = (matchesData || []) as MatchWithGames[];
 
   // Compute streaks, sparkline (last 10 Elo), and set stats for each player
   const enrichedPlayers = (players ?? []).map((player) => {
     let wStreak = 0;
     let lStreak = 0;
     let streakActive = true;
-    let sparkline = [player.elo_rating];
+    const sparkline = [player.elo_rating];
     let currentElo = player.elo_rating;
     let totalSets = 0;
     let setsWon = 0;

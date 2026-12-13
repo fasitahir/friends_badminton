@@ -4,13 +4,15 @@ import { Flame, Trophy } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LiveLeaderboard } from "@/components/dashboard/live-leaderboard";
 import { MonthlyLeaderboard } from "@/components/dashboard/monthly-leaderboard";
+import type { MonthlyEntry } from "@/lib/monthly";
+import type { AllTimeStat, EnrichedPlayer } from "@/lib/supabase/types";
 
 interface LeaderboardTabsProps {
-  players: any[];
+  players: EnrichedPlayer[];
   availableMonths: string[];
   initialMonth: string;
-  initialEntries: any[];
-  allTimeStats: any[];
+  initialEntries: MonthlyEntry[];
+  allTimeStats: AllTimeStat[];
 }
 
 export function LeaderboardTabs({

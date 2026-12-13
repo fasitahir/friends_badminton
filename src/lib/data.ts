@@ -21,6 +21,7 @@
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { createClient as createBrowserClient } from "@supabase/supabase-js";
+import type { MonthlyPlayerEntry } from "@/lib/supabase/types";
 
 // ─── Cache tags (for targeted invalidation) ──────────────────────────────────
 export const CACHE_TAGS = {
@@ -160,7 +161,7 @@ async function _fetchMatchesWithDetails() {
     const { data } = await supabase
       .from("matches")
       .select(
-        `*, games:match_games(*, pair1:pairs!match_games_pair1_id_fkey(*, player1:players!pairs_player1_id_fkey(*), player2:players!pairs_player2_id_fkey(*)), pair2:pairs!match_games_pair2_id_fkey(*, player1:players!pairs_player1_id_fkey(*), player2:players!pairs_player2_id_fkey(*)))`
+        `*, session:sessions(date), games:match_games(*, pair1:pairs!match_games_pair1_id_fkey(*, player1:players!pairs_player1_id_fkey(*), player2:players!pairs_player2_id_fkey(*)), pair2:pairs!match_games_pair2_id_fkey(*, player1:players!pairs_player1_id_fkey(*), player2:players!pairs_player2_id_fkey(*)))`
       )
       .order("created_at", { ascending: false });
     return data ?? [];
@@ -284,7 +285,7 @@ async function _fetchSavedMonths() {
 /** Returns ranked leaderboard rows for a given month (YYYY-MM). */
 async function _fetchMonthlyLeaderboard(yearMonth: string) {
   const supabase = createCacheClient();
-  if (!supabase) return [] as any[];
+  if (!supabase) return [] as MonthlyPlayerEntry[];
   try {
     const monthDate = `${yearMonth}-01`;
     const { data } = await supabase
@@ -294,7 +295,7 @@ async function _fetchMonthlyLeaderboard(yearMonth: string) {
       .order("win_rate", { ascending: false });
 
     // Exclude players who left in or before this month
-    const filtered = (data ?? []).filter((row: any) => {
+    const filtered = ((data ?? []) as MonthlyPlayerEntry[]).filter((row) => {
       const p = row.player;
       if (!p?.has_left) return true;
       const leftMonth = p.left_at ? String(p.left_at).slice(0, 7) : null;
@@ -305,7 +306,7 @@ async function _fetchMonthlyLeaderboard(yearMonth: string) {
     return filtered;
   } catch (err) {
     console.error("Failed to fetch monthly leaderboard:", err);
-    return [] as any[];
+    return [] as MonthlyPlayerEntry[];
   }
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useTransition } from "react";
+import { useState, useTransition } from "react";
 import type { Player } from "@/lib/supabase/types";
 import {
   createTeam,
@@ -735,16 +735,22 @@ function MatchForm({
     ]
   );
 
-  useEffect(() => {
+  // When the suggested pairs change, prefill the first set. Adjusting state
+  // during render (instead of in an effect) avoids an extra render pass.
+  const [prefilledFor, setPrefilledFor] = useState({ p1: initialPair1Id, p2: initialPair2Id });
+  if (prefilledFor.p1 !== initialPair1Id || prefilledFor.p2 !== initialPair2Id) {
+    setPrefilledFor({ p1: initialPair1Id, p2: initialPair2Id });
     if (!initialMatch && (initialPair1Id || initialPair2Id)) {
-      setGames((prev) => {
-        const newGames = [...prev];
-        if (initialPair1Id) newGames[0].pair1_id = initialPair1Id;
-        if (initialPair2Id) newGames[0].pair2_id = initialPair2Id;
-        return newGames;
-      });
+      setGames((prev) => [
+        {
+          ...prev[0],
+          ...(initialPair1Id ? { pair1_id: initialPair1Id } : {}),
+          ...(initialPair2Id ? { pair2_id: initialPair2Id } : {}),
+        },
+        ...prev.slice(1),
+      ]);
     }
-  }, [initialPair1Id, initialPair2Id, initialMatch]);
+  }
 
   const addGame = () => {
     // Pre-fill with the last set's pair selections for speed
@@ -840,9 +846,6 @@ function MatchForm({
       onClose();
     }
   }
-
-  const pairLabel = (pair: any) =>
-    pair.player2 ? `${pair.player1?.name || "?"} & ${pair.player2.name}` : pair.player1?.name || "?";
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-3 sm:gap-4 overflow-y-auto px-4 pb-4 sm:px-1 sm:pb-1 flex-1">

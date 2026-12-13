@@ -22,11 +22,12 @@ import { PALETTES, PaletteId } from "@/lib/palette";
 export function PaletteSwitcher({ compact = false }: { compact?: boolean }) {
   const { palette, setPalette } = usePalette();
   const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = React.useState(false);
-
-  React.useEffect(() => {
-    setMounted(true);
-  }, []);
+  // false during SSR and hydration, true afterwards — without a setState-in-effect.
+  const mounted = React.useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
 
   const isDark = mounted ? theme === "dark" : false;
 

@@ -15,7 +15,7 @@ export default function AnalyticsLoading() {
           <Skeleton
             key={i}
             className="h-8 rounded-md"
-            style={{ width: `${60 + Math.random() * 40}px` }}
+            style={{ width: `${60 + ((i * 17) % 40)}px` }}
           />
         ))}
       </div>

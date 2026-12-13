@@ -7,9 +7,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import Link from "next/link";
-import { Flame, Minus, Snowflake } from "lucide-react";
+import { Flame, Snowflake } from "lucide-react";
 import { getEloTier } from "@/lib/elo";
 import { PlayerLeftIcon } from "@/components/players/player-left-icon";
+import type { AllTimeStat } from "@/lib/supabase/types";
 
 interface MonthlyEntry {
   player_id: string;
@@ -24,17 +25,11 @@ interface MonthlyEntry {
     elo_rating?: number | null;
     has_left?: boolean | null;
     left_at?: string | null;
+    is_temporary?: boolean | null;
   };
 }
 
-interface AllTimeEntry {
-  id: string;
-  name: string;
-  played: number;
-  won: number;
-  winRate: number;
-  elo?: number | null;
-}
+type AllTimeEntry = AllTimeStat;
 
 interface MonthlyLeaderboardProps {
   availableMonths: string[];
@@ -86,7 +81,7 @@ export function MonthlyLeaderboard({
     }
   }
 
-  const displayedStats = loading ? [] : entries.filter((e) => !(e.player as any)?.is_temporary).slice(0, 10);
+  const displayedStats = loading ? [] : entries.filter((e) => !e.player?.is_temporary).slice(0, 10);
 
   return (
     <div className="flex flex-col">
@@ -127,13 +122,12 @@ export function MonthlyLeaderboard({
 
         {!loading && displayedStats.map((entry, idx) => {
           const allTime = allTimeStats.find((a) => a.id === entry.player_id);
-          const isTopThree = idx < 3;
           const isRankOne = idx === 0;
           const isElite = entry.win_rate >= 65;
 
           // If allTime is available, we can use streaks. If not, default to false.
-          const isOnFire = allTime ? (allTime as any).winStreak >= 3 : false;
-          const isCold = allTime ? ((allTime as any).lossStreak >= 3 && (allTime as any).totalSets > 0 && idx !== 0) : false;
+          const isOnFire = allTime ? allTime.winStreak >= 3 : false;
+          const isCold = allTime ? (allTime.lossStreak >= 3 && allTime.totalSets > 0 && idx !== 0) : false;
           const tier = getEloTier(entry.player?.elo_rating);
 
           return (
@@ -166,13 +160,13 @@ export function MonthlyLeaderboard({
                   {isOnFire && allTime && (
                     <span className="inline-flex items-center gap-0.5 text-aviation-red font-bold text-xs shrink-0">
                       <Flame className="size-3.5 fill-aviation-red animate-pulse" />
-                      <span className="font-mono text-[10px]">{(allTime as any).winStreak}</span>
+                      <span className="font-mono text-[10px]">{allTime.winStreak}</span>
                     </span>
                   )}
                   {isCold && allTime && (
                     <span className="inline-flex items-center gap-0.5 text-sky-400 font-bold text-xs shrink-0">
                       <Snowflake className="size-3.5 fill-sky-400/20 animate-pulse" />
-                      <span className="font-mono text-[10px]">{(allTime as any).lossStreak}</span>
+                      <span className="font-mono text-[10px]">{allTime.lossStreak}</span>
                     </span>
                   )}
                 </div>

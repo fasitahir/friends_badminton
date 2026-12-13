@@ -7,6 +7,8 @@ import {
   isSupabaseConfigured,
 } from "@/lib/data";
 import Link from "next/link";
+import { computeMonthlyEntries, currentMonthKey } from "@/lib/monthly";
+import type { AllTimeStat, EnrichedPlayer, MatchWithGames, Player } from "@/lib/supabase/types";
 import { LeaderboardTabs } from "@/components/dashboard/leaderboard-tabs";
 
 // ISR: serve from cache, revalidate in background every 60 s
@@ -14,7 +16,7 @@ export const revalidate = 60;
 
 export default async function DashboardPage() {
   const [
-    { playerCount, sessionCount, matchCount },
+    { sessionCount, matchCount },
     recentSessions,
     players,
     matchesData,
@@ -27,14 +29,14 @@ export default async function DashboardPage() {
     getSavedMonths(),
   ]);
 
-  const matches = (matchesData || []) as any[];
+  const matches = (matchesData || []) as MatchWithGames[];
 
   // Compute streaks and historical Elo (sparkline) for each player
-  const enrichedPlayers = (players ?? []).map((player) => {
+  const enrichedPlayers: EnrichedPlayer[] = ((players ?? []) as Player[]).map((player) => {
     let wStreak = 0;
     let lStreak = 0;
     let streakActive = true;
-    let sparkline = [player.elo_rating];
+    const sparkline = [player.elo_rating];
     let currentElo = player.elo_rating;
     let totalSets = 0;
 
@@ -81,8 +83,8 @@ export default async function DashboardPage() {
 
   // 1. Calculate all-time player stats for comparison total badge
   const allTimeStats = enrichedPlayers
-    .filter((player: any) => !player.is_temporary)
-    .map((player) => {
+    .filter((player) => !player.is_temporary)
+    .map((player): AllTimeStat => {
       let played = 0;
       let won = 0;
       for (const m of matches) {
@@ -118,61 +120,8 @@ export default async function DashboardPage() {
     .sort((a, b) => b.winRate - a.winRate || b.won - a.won);
 
   // 2. Determine current month
-  const now = new Date();
-  const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-
-  // 3. Compute live current month leaderboard dynamically (exclude temporary and departed players)
-  const initialEntries = enrichedPlayers
-    .filter((player: any) => !player.is_temporary)
-    .filter((player: any) => {
-      if (!player.has_left) return true;
-      const leftMonth = player.left_at ? String(player.left_at).slice(0, 7) : currentMonth;
-      return currentMonth < leftMonth;
-    })
-    .map((player) => {
-      let played = 0;
-      let won = 0;
-      let lost = 0;
-      for (const m of matches) {
-        if (m.created_at && m.created_at.startsWith(currentMonth)) {
-          for (const g of m.games || []) {
-            const inP1 =
-              g.pair1?.player1_id === player.id ||
-              g.pair1?.player2_id === player.id;
-            const inP2 =
-              g.pair2?.player1_id === player.id ||
-              g.pair2?.player2_id === player.id;
-            if (inP1 || inP2) {
-              played++;
-              const wonSet =
-                g.winning_pair_id === (inP1 ? g.pair1_id : g.pair2_id);
-              if (wonSet) {
-                won++;
-              } else {
-                lost++;
-              }
-            }
-          }
-        }
-      }
-      return {
-        player_id: player.id,
-        sets_played: played,
-        sets_won: won,
-        sets_lost: lost,
-        win_rate: played > 0 ? (won / played) * 100 : 0,
-        player: {
-          id: player.id,
-          name: player.name,
-          nickname: player.nickname || null,
-          elo_rating: player.elo_rating,
-          has_left: player.has_left,
-          left_at: player.left_at,
-        },
-      };
-    })
-    .filter((entry) => entry.sets_played > 0)
-    .sort((a, b) => b.win_rate - a.win_rate || b.sets_won - a.sets_won);
+  const currentMonth = currentMonthKey();
+  const initialEntries = computeMonthlyEntries(enrichedPlayers, matches, currentMonth);
 
   // 4. Combine months for dropdown (ensure currentMonth is at top and unique)
   const availableMonths = Array.from(new Set([currentMonth, ...savedMonths]));
@@ -186,7 +135,7 @@ export default async function DashboardPage() {
 
   // Final Boss: active players only (exclude departed players)
   const topEloPlayer = [...allTimeStats]
-    .filter((p: any) => !p.has_left)
+    .filter((p) => !p.has_left)
     .sort((a, b) => (b.elo || 0) - (a.elo || 0))[0];
 
   const statCards = [
@@ -250,7 +199,7 @@ export default async function DashboardPage() {
 
       {/* Stat Blocks (Instrument Cluster) — C2 fix: grid kills 320px overflow */}
       <div className="grid grid-cols-2 sm:grid-cols-4 border-y border-border bg-muted/5">
-        {statCards.map((stat, i) => (
+        {statCards.map((stat) => (
           <div
             key={stat.label}
             className="flex flex-col px-4 py-6 sm:px-8 border-r border-border last:border-r-0 [&:nth-child(2)]:border-r-0 sm:[&:nth-child(2)]:border-r"
@@ -292,7 +241,7 @@ export default async function DashboardPage() {
       <div className="grid grid-cols-1 md:grid-cols-5 lg:grid-cols-12 gap-8">
         <div className="md:col-span-3 lg:col-span-8">
           <LeaderboardTabs 
-            players={enrichedPlayers.filter((p: any) => !p.is_temporary && !p.has_left)}
+            players={enrichedPlayers.filter((p) => !p.is_temporary && !p.has_left)}
             availableMonths={availableMonths}
             initialMonth={currentMonth}
             initialEntries={initialEntries}

@@ -352,13 +352,13 @@ export function computeToughestOpponents(
 // ─── Records ────────────────────────────────────────────────────────────────
 
 function pairLabel(pair: PairWithPlayers): string {
-  const n1 = pair.player1?.nickname || pair.player1?.name || "?";
-  const n2 = pair.player2?.nickname || pair.player2?.name || "?";
+  const n1 = pair.player1?.name || "?";
+  const n2 = pair.player2?.name || "?";
   return `${n1} & ${n2}`;
 }
 
 function playerLabel(p: Player): string {
-  return p.nickname || p.name;
+  return p.name;
 }
 
 /**

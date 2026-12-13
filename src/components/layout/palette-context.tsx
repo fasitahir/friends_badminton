@@ -21,31 +21,49 @@ const PaletteContext = React.createContext<PaletteContextValue>({
 
 /* ─── Provider ────────────────────────────────────────────────────────────── */
 
-export function PaletteProvider({ children }: { children: React.ReactNode }) {
-  const [palette, setPaletteState] = React.useState<PaletteId>(DEFAULT_PALETTE);
+const VALID_PALETTES: readonly PaletteId[] = ["telemetry", "glass", "journal"];
+const PALETTE_CHANGE_EVENT = "palette-change";
 
-  // Read from localStorage once on mount — avoids flash on first render.
-  // suppressHydrationWarning on <html> already handles the brief mismatch.
+function readStoredPalette(): PaletteId {
+  try {
+    const stored = localStorage.getItem(PALETTE_STORAGE_KEY) as PaletteId | null;
+    if (stored && VALID_PALETTES.includes(stored)) return stored;
+  } catch {
+    // localStorage unavailable (private browsing) — use default
+  }
+  return DEFAULT_PALETTE;
+}
+
+function subscribePalette(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(PALETTE_CHANGE_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(PALETTE_CHANGE_EVENT, onChange);
+  };
+}
+
+export function PaletteProvider({ children }: { children: React.ReactNode }) {
+  // localStorage is an external store: read it with useSyncExternalStore so the
+  // server render (default palette) and the client hydrate without a mismatch.
+  const palette = React.useSyncExternalStore(
+    subscribePalette,
+    readStoredPalette,
+    () => DEFAULT_PALETTE
+  );
+
   React.useEffect(() => {
-    try {
-      const stored = localStorage.getItem(PALETTE_STORAGE_KEY) as PaletteId | null;
-      if (stored && ["telemetry", "glass", "journal"].includes(stored)) {
-        setPaletteState(stored);
-        applyPalette(stored);
-      }
-    } catch {
-      // localStorage unavailable (private browsing / SSR) — use default
-    }
-  }, []);
+    applyPalette(palette);
+  }, [palette]);
 
   const setPalette = React.useCallback((id: PaletteId) => {
-    setPaletteState(id);
-    applyPalette(id);
     try {
       localStorage.setItem(PALETTE_STORAGE_KEY, id);
     } catch {
       // ignore write failures
     }
+    applyPalette(id);
+    window.dispatchEvent(new Event(PALETTE_CHANGE_EVENT));
   }, []);
 
   return (

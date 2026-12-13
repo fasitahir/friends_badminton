@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Minus, Flame, Search, Snowflake } from "lucide-react";
+import { Flame, Search, Snowflake } from "lucide-react";
 import { EloTrend } from "@/components/dashboard/elo-trend";
 import { Sparkline } from "@/components/dashboard/sparkline";
 import { cn } from "@/lib/utils";
@@ -102,7 +102,7 @@ function PlayerForm({
           type="checkbox"
           id="is_temporary"
           name="is_temporary"
-          defaultChecked={(player as any)?.is_temporary}
+          defaultChecked={player?.is_temporary}
           className="rounded-none border-border bg-transparent text-foreground focus:ring-0 size-4"
         />
         <Label htmlFor="is_temporary" className="font-mono text-xs uppercase text-muted-foreground cursor-pointer">
@@ -279,7 +279,7 @@ export function PlayerDirectory({ players, isAdmin }: { players: EnrichedPlayer[
                       </div>
                       {player.nickname && (
                         <p className="text-[10px] font-mono text-muted-foreground uppercase truncate mt-0.5">
-                          "{player.nickname}"
+                          &ldquo;{player.nickname}&rdquo;
                         </p>
                       )}
                     </div>
@@ -304,7 +304,7 @@ export function PlayerDirectory({ players, isAdmin }: { players: EnrichedPlayer[
                       LEFT{player.left_at ? ` (${player.left_at})` : ""}
                     </span>
                   )}
-                  {(player as any).is_temporary && (
+                  {player.is_temporary && (
                     <span className="text-[9px] font-mono text-orange-400 uppercase tracking-wider border border-orange-400/30 bg-orange-500/5 px-1.5 py-0.5">
                       GUEST
                     </span>
