@@ -32,15 +32,17 @@ export default function SessionScreen() {
 
   const remove = async (m: LeagueMatch, n: number) => {
     if (!token) return;
-    if (m.pending) {
+    if (m.pending?.kind === 'match') {
       // Never reached the server: nothing to roll back.
-      if (await confirm(`Delete match ${n}?`, 'It has not been uploaded yet, so it is simply removed.')) outbox.remove(m.id);
+      if (await confirm(`Delete match ${n}?`, 'It has not been uploaded yet, so it is simply removed.')) outbox.remove(m.pending.ref);
       return;
     }
     const ok = await confirm(`Delete match ${n}?`, 'Its sets are removed and everyone\'s Elo is rolled back. This cannot be undone.');
     if (!ok) return;
     setDeleting(m.id);
     try {
+      // Drop any edit of it still waiting to upload; the match is going away.
+      if (m.pending?.kind === 'edit') outbox.remove(m.pending.ref);
       await deleteMatch(token, m.id);
       await queryClient.invalidateQueries({ queryKey: ['league'] });
     } catch (err) {
@@ -116,6 +118,17 @@ export default function SessionScreen() {
                   {token ? (
                     <Pressable
                       accessibilityRole="button"
+                      accessibilityLabel={`Edit match ${i + 1}: add a set or fix a score`}
+                      onPress={() => router.push({ pathname: '/record', params: { session: session.id, match: m.id } })}
+                      hitSlop={8}
+                      style={({ pressed }) => ({ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? c.surfaceSunk : 'transparent' })}
+                    >
+                      <Icon name="edit" size={17} color={c.inkSoft} />
+                    </Pressable>
+                  ) : null}
+                  {token ? (
+                    <Pressable
+                      accessibilityRole="button"
                       accessibilityLabel={`Delete match ${i + 1}`}
                       disabled={deleting === m.id}
                       onPress={() => remove(m, i + 1)}
@@ -165,10 +178,11 @@ function ReviewLine({ match }: { match: LeagueMatch }) {
   const { token } = useAuth();
   const queryClient = useQueryClient();
   const item = match.pending!;
-  const isDuplicate = item.status === 'duplicate';
+  const isDuplicate = item.status === 'duplicate' && item.kind === 'match';
+  const by = item.kind === 'match' ? item.duplicate?.recordedBy : null;
   const text = isDuplicate
-    ? `${item.duplicate?.recordedBy ? `${item.duplicate.recordedBy} already recorded` : 'Already recorded:'} this exact match.`
-    : (item.error ?? 'Could not upload this match.');
+    ? `${by ? `${by} already recorded` : 'Already recorded:'} this exact match.`
+    : (item.error ?? (item.kind === 'edit' ? 'Could not save these changes.' : 'Could not upload this match.'));
   const link = (label: string, onPress: () => void, color: string) => (
     <Pressable accessibilityRole="button" hitSlop={10} onPress={onPress}>
       <Text variant="bodyMedium" style={{ fontSize: 13 }} color={color}>

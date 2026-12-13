@@ -70,6 +70,11 @@ export function recordMatch(token: string, input: MatchInput) {
   return call<{ matchId: string; alreadySaved: boolean }>('/matches', { method: 'POST', token, body: JSON.stringify(input) });
 }
 
+/** Replace a match's sets (new sets added, scores corrected). Elo is recalculated on the server. */
+export function updateMatch(token: string, matchId: string, input: Omit<MatchInput, 'client_ref' | 'force'>) {
+  return call<{ ok: true }>(`/matches/${matchId}`, { method: 'PATCH', token, body: JSON.stringify(input) });
+}
+
 export function deleteMatch(token: string, matchId: string) {
   return call<{ ok: true }>(`/matches/${matchId}`, { method: 'DELETE', token });
 }

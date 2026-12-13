@@ -1,7 +1,8 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Animated, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Animated, Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import { GestureDetector, ScrollView, usePanGesture } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CourtPull, PULL_THRESHOLD } from '@/components/CourtPull';
 import { TAB_BAR_HEIGHT } from '@/components/TabBar';
@@ -19,14 +20,17 @@ type Props = {
 };
 
 /**
- * Pull-to-refresh gesture, kept outside React state: it only takes over when
- * the page is already at the top and the finger moves straight down.
+ * Pull-to-refresh, kept outside React state. The pan runs alongside the
+ * page's scrolling (both native), so it works wherever the finger lands:
+ * cards, chips or lists. It only pulls while the page sits at the top.
  */
 function createPull(setRefreshing: (v: boolean) => void) {
   const value = new Animated.Value(0);
   let scrollY = 0;
   let busy = false;
   let refresh: (() => Promise<unknown>) | undefined;
+  let base: number | null = null;
+  let current = 0;
 
   const settle = (toValue: number) => Animated.spring(value, { toValue, useNativeDriver: true, bounciness: 4, speed: 14 }).start();
   // Resistance grows the further you pull, like stretching a net.
@@ -47,16 +51,31 @@ function createPull(setRefreshing: (v: boolean) => void) {
     }
   };
 
-  const responder = PanResponder.create({
-    onMoveShouldSetPanResponderCapture: (_, g) => !!refresh && !busy && scrollY <= 0 && g.dy > 8 && g.dy > Math.abs(g.dx) * 1.5,
-    onPanResponderMove: (_, g) => value.setValue(stretch(g.dy)),
-    onPanResponderRelease: (_, g) => (stretch(g.dy) >= PULL_THRESHOLD ? run() : settle(0)),
-    onPanResponderTerminate: () => settle(0),
-  });
-
   return {
     value,
-    responder,
+    /** Finger moved down by translationY since the pan began. */
+    update(translationY: number) {
+      if (!refresh || busy) return;
+      if (scrollY > 1) {
+        // Still scrolling back up to the top: the pull starts once it gets there.
+        base = null;
+        if (current) {
+          current = 0;
+          value.setValue(0);
+        }
+        return;
+      }
+      if (base === null) base = translationY;
+      current = stretch(translationY - base);
+      value.setValue(current);
+    },
+    release() {
+      base = null;
+      if (busy) return;
+      if (current >= PULL_THRESHOLD) run();
+      else if (current > 0) settle(0);
+      current = 0;
+    },
     setScrollY: (y: number) => {
       scrollY = y;
     },
@@ -74,11 +93,24 @@ export function Screen({ children, withTabBar, contentStyle, onRefresh }: Props)
   const [pull] = useState(() => createPull(setRefreshing));
   useEffect(() => pull.setRefresh(onRefresh), [pull, onRefresh]);
 
+  // Downward drags only; a sideways swipe (chips, player pickers) cancels it.
+  const pan = usePanGesture({
+    enabled: !!onRefresh,
+    activeOffsetY: 10,
+    failOffsetX: [-24, 24],
+    disableReanimated: true,
+    runOnJS: true,
+    onUpdate: (e) => pull.update(e.translationY),
+    onFinalize: () => pull.release(),
+  });
+
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }} {...(onRefresh ? pull.responder.panHandlers : {})}>
+    <GestureDetector gesture={pan}>
+      <View style={{ flex: 1, backgroundColor: c.bg }}>
       {onRefresh ? <CourtPull pull={pull.value} refreshing={refreshing} top={insets.top} /> : null}
       <Animated.View style={{ flex: 1, transform: [{ translateY: pull.value }] }}>
         <ScrollView
+          simultaneousWith={pan}
           style={{ flex: 1 }}
           contentContainerStyle={[
             styles.content,
@@ -97,7 +129,8 @@ export function Screen({ children, withTabBar, contentStyle, onRefresh }: Props)
           {children}
         </ScrollView>
       </Animated.View>
-    </View>
+      </View>
+    </GestureDetector>
   );
 }
 

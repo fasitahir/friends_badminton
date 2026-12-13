@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { useTheme } from '@/providers/ThemeProvider';
 import { fonts, radius } from '@/theme/tokens';
+import { Crown, Medal, type MedalRank } from './Awards';
 import { Avatar } from './ui/Avatar';
 import { Meter } from './ui/Stats';
 import { Text } from './ui/Text';
@@ -40,7 +41,17 @@ export function Leaderboard({ rows, gold }: { rows: BoardRow[]; gold?: boolean }
                 onPress={() => open(r.id)}
                 style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 8, opacity: pressed ? 0.8 : 1 })}
               >
-                <Avatar name={r.name} size={first ? 60 : 48} ring={first ? (gold ? c.gold : c.accent) : undefined} />
+                <View style={{ alignItems: 'center', paddingTop: first ? 14 : 0 }}>
+                  {first ? (
+                    <View style={{ position: 'absolute', top: -4, zIndex: 1 }}>
+                      <Crown size={30} />
+                    </View>
+                  ) : null}
+                  <Avatar name={r.name} size={first ? 60 : 48} ring={first ? (gold ? c.gold : c.accent) : undefined} />
+                  <View style={{ position: 'absolute', right: -11, bottom: -14 }}>
+                    <Medal rank={(i + 1) as MedalRank} size={first ? 28 : 24} />
+                  </View>
+                </View>
                 <View style={{ alignItems: 'center' }}>
                   <Text variant="bodyStrong" numberOfLines={1} style={{ maxWidth: 104 }}>
                     {r.name.split(' ')[0]}

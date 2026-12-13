@@ -14,7 +14,7 @@ import { Segmented } from '@/components/ui/Segmented';
 import { EmptyState, LoadingBlocks } from '@/components/ui/States';
 import { Text } from '@/components/ui/Text';
 import type { Player } from '@/lib/core/types';
-import { useLeague } from '@/lib/data';
+import { useLeague, type LeagueMatch } from '@/lib/data';
 import { firstName, longDate } from '@/lib/format';
 import { flushOutbox, outbox } from '@/lib/outbox';
 import { useAuth } from '@/providers/AuthProvider';
@@ -36,22 +36,90 @@ const haptic = (type: Haptics.NotificationFeedbackType) => {
  * best-ofs with different teams), and each set names who played it, so pairs
  * can change from set to set.
  */
-export default function RecordMatch() {
-  const params = useLocalSearchParams<{ session: string }>();
+export default function RecordMatchRoute() {
+  const params = useLocalSearchParams<{ session: string; match?: string }>();
+  const { league } = useLeague();
   const sessionId = outbox.resolveSession(params.session);
+  const match = params.match ? league?.matches.find((m) => m.id === params.match) : undefined;
+  if (params.match && league && !match) {
+    return (
+      <Screen>
+        <Header title="Edit match" />
+        <EmptyState icon="shuttle" title="Match not found" body="It may have been deleted." />
+      </Screen>
+    );
+  }
+  if (params.match && !match) {
+    return (
+      <Screen>
+        <Header title="Edit match" />
+        <LoadingBlocks />
+      </Screen>
+    );
+  }
+  return <RecordMatch key={match?.id ?? 'new'} sessionId={sessionId} initial={match ? draftFrom(match) : undefined} editId={match?.id} />;
+}
+
+type Draft = { kind: Kind; ranked: boolean; bestOf: number; teamA: string[]; teamB: string[]; sets: SetDraft[] };
+
+/**
+ * Rebuild teams and sets from a saved match. Set 1 decides which pair is
+ * Team A; later pairs join whichever team their players already belong to,
+ * so rotating pairs land on the right side.
+ */
+function draftFrom(m: LeagueMatch): Draft {
+  const ids = (p: { player1_id: string; player2_id: string | null } | null | undefined) =>
+    p ? ([p.player1_id, p.player2_id].filter(Boolean) as string[]) : [];
+  const A = new Set<string>();
+  const B = new Set<string>();
+  const sets: SetDraft[] = m.games.map((g, i) => {
+    let a = ids(g.pair1);
+    let b = ids(g.pair2);
+    let sa = g.pair1_score;
+    let sb = g.pair2_score;
+    if (i > 0) {
+      const aSide = a.filter((x) => A.has(x)).length + b.filter((x) => B.has(x)).length;
+      const flipped = a.filter((x) => B.has(x)).length + b.filter((x) => A.has(x)).length;
+      if (flipped > aSide) {
+        [a, b] = [b, a];
+        [sa, sb] = [sb, sa];
+      }
+    }
+    a.forEach((x) => A.add(x));
+    b.forEach((x) => B.add(x));
+    return { a, b, sa: String(sa), sb: String(sb) };
+  });
+  const doubles = m.match_type ? m.match_type === 'doubles' : m.games.some((g) => !!g.pair1?.player2_id);
+  const bestOf = Math.min(15, Math.max(1, m.best_of % 2 ? m.best_of : m.best_of + 1));
+  return {
+    kind: doubles ? 'doubles' : 'singles',
+    ranked: m.is_ranked ?? true,
+    bestOf: Math.max(bestOf, sets.length % 2 ? sets.length : sets.length + 1),
+    teamA: [...A],
+    teamB: [...B],
+    sets: sets.length ? sets : [emptySet()],
+  };
+}
+
+function RecordMatch({ sessionId, initial, editId }: { sessionId: string; initial?: Draft; editId?: string }) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const { token } = useAuth();
   const { league, isLoading } = useLeague();
 
-  const [kind, setKind] = useState<Kind>('doubles');
-  const [ranked, setRanked] = useState(true);
-  const [bestOf, setBestOf] = useState(1);
-  const [teamA, setTeamA] = useState<string[]>([]);
-  const [teamB, setTeamB] = useState<string[]>([]);
-  const [picking, setPicking] = useState<Team | null>('A');
-  const [sets, setSets] = useState<SetDraft[]>([emptySet()]);
+  const [kind, setKind] = useState<Kind>(initial?.kind ?? 'doubles');
+  const [ranked, setRanked] = useState(initial?.ranked ?? true);
+  const [bestOf, setBestOf] = useState(initial?.bestOf ?? 1);
+  const [teamA, setTeamA] = useState<string[]>(initial?.teamA ?? []);
+  const [teamB, setTeamB] = useState<string[]>(initial?.teamB ?? []);
+  const [picking, setPicking] = useState<Team | null>(initial ? null : 'A');
+  // Editing: open with an empty next set ready, the usual reason to edit.
+  const [sets, setSets] = useState<SetDraft[]>(() => {
+    if (!initial) return [emptySet()];
+    return initial.sets.length < initial.bestOf ? [...initial.sets, emptySet()] : initial.sets;
+  });
+  const editing = !!editId;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [duplicate, setDuplicate] = useState<{ ref: string; by: string | null } | null>(null);
@@ -90,10 +158,12 @@ export default function RecordMatch() {
     b: teamB.length === size ? teamB : s.b.filter((id) => teamB.includes(id)),
   });
 
-  const parsed = sets.map((s) => {
+  const parsed = sets.map((s, i) => {
     const p = picksFor(s);
-    return { ...p, sa: Number(s.sa), sb: Number(s.sb), filled: s.sa !== '' && s.sb !== '' };
+    return { ...p, n: i + 1, sa: Number(s.sa), sb: Number(s.sb), filled: s.sa !== '' && s.sb !== '', started: s.sa !== '' || s.sb !== '' };
   });
+  // A set with no score typed yet (like the spare one opened for the next set) isn't saved.
+  const played = parsed.filter((s) => s.started);
   const winsA = parsed.filter((s) => s.filled && s.sa > s.sb).length;
   const winsB = parsed.filter((s) => s.filled && s.sb > s.sa).length;
   const decided = winsA >= need || winsB >= need;
@@ -101,10 +171,12 @@ export default function RecordMatch() {
   const problem = (() => {
     if (teamA.length < size) return `Team A needs ${size === 2 ? 'at least 2 players' : 'a player'}`;
     if (teamB.length < size) return `Team B needs ${size === 2 ? 'at least 2 players' : 'a player'}`;
-    const unpicked = parsed.findIndex((s) => s.a.length !== size || s.b.length !== size);
-    if (unpicked >= 0) return `Set ${unpicked + 1}: choose who played`;
-    if (parsed.some((s) => !s.filled)) return 'Enter every score';
-    if (parsed.some((s) => s.sa === s.sb)) return "A set can't end level";
+    if (!played.length) return 'Enter the first score';
+    const unpicked = played.find((s) => s.a.length !== size || s.b.length !== size);
+    if (unpicked) return `Set ${unpicked.n}: choose who played`;
+    const half = played.find((s) => !s.filled);
+    if (half) return `Set ${half.n}: enter both scores`;
+    if (played.some((s) => s.sa === s.sb)) return "A set can't end level";
     return null;
   })();
 
@@ -161,21 +233,30 @@ export default function RecordMatch() {
     if (problem || !token || !sessionId) return;
     setSaving(true);
     setError(null);
+    const payload = {
+      session_id: sessionId,
+      match_type: kind,
+      is_ranked: ranked,
+      best_of: bestOf,
+      sets: played.map((s) => ({ side1: s.a, side2: s.b, score1: s.sa, score2: s.sb })),
+    };
+    if (editId) {
+      // Edits queue the same way: shown at once, uploaded when there's signal.
+      const ref = outbox.editMatch(editId, payload);
+      await flushOutbox(token);
+      const item = outbox.find(ref);
+      if (item?.status === 'failed') {
+        haptic(Haptics.NotificationFeedbackType.Error);
+        setError(item.error ?? 'Could not save the changes.');
+        setSaving(false);
+        return;
+      }
+      await finish();
+      return;
+    }
     // Saved on the phone first; uploads now if there's signal, by itself later if not.
     const ref = Crypto.randomUUID();
-    outbox.add({
-      kind: 'match',
-      ref,
-      createdAt: new Date().toISOString(),
-      status: 'pending',
-      payload: {
-        session_id: sessionId,
-        match_type: kind,
-        is_ranked: ranked,
-        best_of: bestOf,
-        sets: parsed.map((s) => ({ side1: s.a, side2: s.b, score1: s.sa, score2: s.sb })),
-      },
-    });
+    outbox.add({ kind: 'match', ref, createdAt: new Date().toISOString(), status: 'pending', payload });
     await flushOutbox(token);
     const item = outbox.find(ref);
     if (item?.status === 'duplicate' && item.kind === 'match') {
@@ -240,7 +321,7 @@ export default function RecordMatch() {
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen contentStyle={{ paddingBottom: 150 + insets.bottom }}>
-        <Header title="Record match" eyebrow={`${session.name} · ${longDate(session.date)}`} />
+        <Header title={editing ? 'Edit match' : 'Record match'} eyebrow={`${session.name} · ${longDate(session.date)}`} />
 
         {/* Format */}
         <View style={{ gap: 14 }}>
@@ -441,7 +522,7 @@ export default function RecordMatch() {
             <Text variant="caption" align="center" color={error ? c.loss : c.muted}>
               {error ?? summary}
             </Text>
-            <Button label="Save match" icon="check" onPress={save} loading={saving} disabled={!!problem} />
+            <Button label={editing ? 'Save changes' : 'Save match'} icon="check" onPress={save} loading={saving} disabled={!!problem} />
           </>
         )}
       </View>
@@ -594,7 +675,6 @@ function ScoreInput({ value, onChange, won, tint, label }: { value: string; onCh
         placeholder="0"
         placeholderTextColor={c.faint}
         accessibilityLabel={label}
-        selectTextOnFocus
         style={{
           width: '100%',
           minHeight: 56,

@@ -4,6 +4,7 @@ import type { PlayerSummary } from '@/lib/derive';
 import { tierFor } from '@/lib/tiers';
 import { useTheme } from '@/providers/ThemeProvider';
 import { fonts, radius } from '@/theme/tokens';
+import { Medal, type MedalRank } from './Awards';
 import { Avatar } from './ui/Avatar';
 import { Icon } from './ui/Icon';
 import { Sparkline } from './ui/Stats';
@@ -54,7 +55,11 @@ export function PlayerRow({ summary, rank }: { summary: PlayerSummary; rank?: nu
         backgroundColor: pressed ? c.surfaceSunk : 'transparent',
       })}
     >
-      {rank != null ? (
+      {rank != null && rank <= 3 ? (
+        <View style={{ width: 22, alignItems: 'center' }}>
+          <Medal rank={rank as MedalRank} size={16} />
+        </View>
+      ) : rank != null ? (
         <Text variant="mono" color={c.faint} style={{ width: 22, textAlign: 'right' }}>
           {String(rank).padStart(2, '0')}
         </Text>

@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
+import { Crown } from '@/components/Awards';
 import { CourtLines, Wordmark } from '@/components/Brand';
 import { Leaderboard, type BoardRow } from '@/components/Leaderboard';
 import { SessionRow } from '@/components/SessionRow';
@@ -118,7 +119,12 @@ export default function Home() {
                 style={{ gap: 14 }}
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                  <Avatar name={view.leader.player.name} size={44} />
+                  <View style={{ paddingTop: 10 }}>
+                    <View style={{ position: 'absolute', top: -2, left: 11, zIndex: 1 }}>
+                      <Crown size={22} jewel={c.accent} />
+                    </View>
+                    <Avatar name={view.leader.player.name} size={44} />
+                  </View>
                   <View style={{ flex: 1 }}>
                     <Text variant="caption" color={heroMuted}>
                       Leading the month
