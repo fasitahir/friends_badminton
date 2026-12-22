@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Palette, CalendarClock, LogIn, LogOut } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { PaletteSwitcher } from "./palette-switcher";
+import { RacketShuttleCrest } from "@/components/brand/badminton-artifacts";
 import { logout } from "@/app/actions/auth";
 import { cn } from "@/lib/utils";
 
@@ -19,13 +20,16 @@ export function MobileHeader({ isAdmin }: { isAdmin?: boolean }) {
 
   return (
     <header className="md:hidden sticky top-0 z-40 flex items-center justify-between gap-2 px-4 h-14 border-b border-sidebar-border bg-sidebar/95 backdrop-blur-md">
-      <Link href="/" className="flex flex-col gap-0.5 min-w-0">
-        <span className="font-heading font-semibold text-sm tracking-tight text-sidebar-foreground leading-none truncate">
-          Shuttle Stats
-        </span>
-        <span className="text-[10px] text-muted-foreground font-mono uppercase tracking-widest leading-none">
-          Badminton Analytics
-        </span>
+      <Link href="/" className="flex items-center gap-2 min-w-0">
+        <RacketShuttleCrest size={24} className="text-sidebar-foreground" />
+        <div className="flex flex-col gap-0.5 min-w-0">
+          <span className="font-heading font-semibold text-sm tracking-tight text-sidebar-foreground leading-none truncate">
+            Shuttle Stats
+          </span>
+          <span className="text-[10px] text-muted-foreground font-mono uppercase tracking-widest leading-none">
+            Court Telemetry
+          </span>
+        </div>
       </Link>
 
       <div className="flex items-center gap-1 shrink-0">

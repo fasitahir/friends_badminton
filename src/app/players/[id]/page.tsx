@@ -21,6 +21,10 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EloBadge } from "@/components/ui/elo-badge";
 import { PlayerLeftIcon } from "@/components/players/player-left-icon";
+import {
+  BroadcastCourtBlueprint,
+  TopSeedApex,
+} from "@/components/brand/badminton-artifacts";
 import type { MatchWithDetails, MatchWithGames, Player } from "@/lib/supabase/types";
 import {
   computePlayerStats,
@@ -59,6 +63,11 @@ export default async function PlayerProfilePage({
   const matches = (matchesData ?? []) as unknown as MatchWithGames[];
   const analyticsMatches = matches as unknown as MatchWithDetails[];
   const players = (allPlayers ?? []) as Player[];
+
+  const activeLeader = [...players]
+    .filter((p) => !p.has_left && !p.is_temporary)
+    .sort((a, b) => (b.elo_rating ?? 0) - (a.elo_rating ?? 0))[0];
+  const isClubTopSeed = Boolean(activeLeader && activeLeader.id === player.id);
 
   const stats = computePlayerStats(player, analyticsMatches);
   const bestPartners = computeBestPartners(player.id, players, analyticsMatches);
@@ -155,12 +164,17 @@ export default async function PlayerProfilePage({
         </Link>
       </div>
 
-      {/* Hero Profile Panel */}
+      {/* Hero Profile Panel with subtle BWF Court Schematic */}
       <div
-        className="border border-border bg-card surface-card p-5 sm:p-6"
+        className="relative overflow-hidden border border-border bg-card surface-card p-5 sm:p-6"
         style={{ borderRadius: "var(--radius)" }}
       >
-        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
+        <BroadcastCourtBlueprint
+          showSpecs={false}
+          opacity={0.07}
+          className="absolute inset-0 size-full"
+        />
+        <div className="relative flex flex-col sm:flex-row items-start sm:items-center gap-5">
           <div
             className="size-20 sm:size-24 flex items-center justify-center font-heading font-bold text-4xl sm:text-5xl text-white shrink-0 select-none"
             style={{ backgroundColor: avatarColor, borderRadius: "var(--radius)" }}
@@ -174,6 +188,7 @@ export default async function PlayerProfilePage({
               <div>
                 <h1 className="text-2xl sm:text-3xl font-heading font-bold tracking-tight flex items-center gap-2 flex-wrap">
                   <span>{player.name}</span>
+                  {isClubTopSeed && <TopSeedApex size={24} />}
                   {player.has_left && (
                     <PlayerLeftIcon showText leftAt={player.left_at} size="lg" />
                   )}
@@ -184,7 +199,23 @@ export default async function PlayerProfilePage({
                   </p>
                 )}
               </div>
-              <EloBadge elo={currentElo} size="md" />
+              <div className="flex items-center gap-2 flex-wrap">
+                {isClubTopSeed && (
+                  <span
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 border font-mono text-xs font-semibold uppercase tracking-wider"
+                    style={{
+                      color: "var(--color-elo)",
+                      borderColor: "color-mix(in oklch, var(--color-elo) 40%, transparent)",
+                      backgroundColor: "color-mix(in oklch, var(--color-elo) 12%, transparent)",
+                      borderRadius: "var(--radius-sm)",
+                    }}
+                  >
+                    <TopSeedApex size={14} />
+                    <span>Club #1 Seed</span>
+                  </span>
+                )}
+                <EloBadge elo={currentElo} size="md" />
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 mt-4">

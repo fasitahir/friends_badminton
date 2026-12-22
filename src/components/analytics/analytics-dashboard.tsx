@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/select";
 import { ArrowUpDown, ChevronRight, Eye, EyeOff } from "lucide-react";
 import { PlayerLeftIcon } from "@/components/players/player-left-icon";
+import { CourtTacticalBoard } from "@/components/brand/badminton-artifacts";
 import { cn } from "@/lib/utils";
 
 const WinRateChart = dynamic(() => import("./win-rate-chart"), {
@@ -862,7 +863,20 @@ function PairVsPairTab({
 
       {result && (
         <Card>
-          <CardContent className="pt-6">
+          <CardContent className="pt-5 flex flex-col gap-5">
+            <CourtTacticalBoard
+              side1={[result.pp1a.name, result.pp1b.name]}
+              side2={[result.pp2a.name, result.pp2b.name]}
+              winner={
+                result.total > 0
+                  ? result.pair1Wins > result.pair2Wins
+                    ? 1
+                    : result.pair2Wins > result.pair1Wins
+                      ? 2
+                      : null
+                  : null
+              }
+            />
             <div className="flex items-center justify-between">
               <div className="text-center flex-1 min-w-0">
                 <p className="text-xs sm:text-sm font-bold truncate">
@@ -894,7 +908,7 @@ function PairVsPairTab({
               </div>
             </div>
             {result.total === 0 && (
-              <p className="text-center text-muted-foreground mt-4 text-sm">
+              <p className="text-center text-muted-foreground text-sm">
                 These pairs have never faced each other.
               </p>
             )}

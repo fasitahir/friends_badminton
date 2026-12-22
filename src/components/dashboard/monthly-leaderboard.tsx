@@ -36,6 +36,7 @@ interface MonthlyLeaderboardProps {
   initialMonth: string;
   initialEntries: MonthlyEntry[];
   allTimeStats: AllTimeStat[];
+  eloLeaderId?: string | null;
 }
 
 function formatMonthLabel(ym: string) {
@@ -51,6 +52,7 @@ export function MonthlyLeaderboard({
   initialMonth,
   initialEntries,
   allTimeStats,
+  eloLeaderId,
 }: MonthlyLeaderboardProps) {
   const [selectedMonth, setSelectedMonth] = useState<string>(initialMonth);
   const [entries, setEntries] = useState<MonthlyEntry[]>(initialEntries);
@@ -136,6 +138,7 @@ export function MonthlyLeaderboard({
                 hasLeft={entry.player?.has_left}
                 leftAt={entry.player?.left_at}
                 isLeader={idx === 0}
+                isEloLeader={Boolean(eloLeaderId && entry.player_id === eloLeaderId)}
                 isHighlighted={entry.win_rate >= 65}
                 winStreak={allTime?.winStreak ?? 0}
                 lossStreak={allTime?.lossStreak ?? 0}

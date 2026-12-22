@@ -14,7 +14,13 @@ import { Sparkline } from "./sparkline";
 import { LeaderboardRow } from "./leaderboard-row";
 import type { EnrichedPlayer } from "@/lib/supabase/types";
 
-export function LiveLeaderboard({ players }: { players: EnrichedPlayer[] }) {
+export function LiveLeaderboard({
+  players,
+  eloLeaderId,
+}: {
+  players: EnrichedPlayer[];
+  eloLeaderId?: string | null;
+}) {
   const activeRanked = [...players]
     .filter((p) => p.elo_rating && !p.has_left)
     .sort((a, b) => b.elo_rating - a.elo_rating);
@@ -98,11 +104,12 @@ export function LiveLeaderboard({ players }: { players: EnrichedPlayer[] }) {
               nickname={player.nickname}
               elo={player.elo_rating}
               isLeader={idx === 0}
+              isEloLeader={eloLeaderId ? player.id === eloLeaderId : idx === 0}
               isHighlighted={player.elo_rating >= 700}
               winStreak={player.winStreak}
               lossStreak={player.lossStreak}
               totalSets={player.totalSets}
-              subtitle={idx === 0 ? "Defending #1" : player.nickname ?? undefined}
+              subtitle={idx === 0 ? "Club Top Seed" : player.nickname ?? undefined}
               middleSlot={<Sparkline data={player.sparkline} label={`${player.name} recent Elo trend`} />}
               metricPrimary={Math.round(player.elo_rating)}
               metricSecondary={<EloTrend elo={player.elo_rating} />}

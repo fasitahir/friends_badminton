@@ -15,6 +15,7 @@ import {
   LogOut,
 } from "lucide-react";
 import { PaletteSwitcher } from "./palette-switcher";
+import { RacketShuttleCrest } from "@/components/brand/badminton-artifacts";
 
 const primaryNavItems = [
   { label: "Dashboard", href: "/", Icon: LayoutDashboard, shortLabel: "Home" },
@@ -35,14 +36,20 @@ export function Sidebar({ isAdmin }: { isAdmin?: boolean }) {
 
   return (
     <aside className="hidden md:flex md:flex-col md:w-60 shrink-0 border-r border-sidebar-border bg-sidebar min-h-screen sticky top-0 h-screen">
-      <div className="flex items-center px-5 py-5 border-b border-sidebar-border">
-        <Link href="/" className="flex flex-col gap-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          <span className="font-heading font-semibold text-base tracking-tight text-sidebar-foreground leading-none">
-            Shuttle Stats
-          </span>
-          <p className="text-[10px] text-muted-foreground font-mono uppercase tracking-widest leading-none mt-1">
-            Badminton Analytics
-          </p>
+      <div className="flex items-center px-5 py-4 border-b border-sidebar-border">
+        <Link
+          href="/"
+          className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <RacketShuttleCrest size={28} className="text-sidebar-foreground" />
+          <div className="flex flex-col gap-0.5">
+            <span className="font-heading font-semibold text-base tracking-tight text-sidebar-foreground leading-none">
+              Shuttle Stats
+            </span>
+            <p className="text-[10px] text-muted-foreground font-mono uppercase tracking-widest leading-none mt-1">
+              Court Telemetry
+            </p>
+          </div>
         </Link>
       </div>
 

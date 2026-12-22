@@ -33,6 +33,7 @@ import { MatchForm } from "./match-form";
 import { PairsTab } from "./pairs-tab";
 import { TeamsTab } from "./teams-tab";
 import { ScheduleTab } from "./schedule-tab";
+import { BroadcastCourtBlueprint } from "@/components/brand/badminton-artifacts";
 import type { PrefillMatch, SessionDetailProps } from "./types";
 
 export function SessionDetail({
@@ -107,12 +108,17 @@ export function SessionDetail({
         </Link>
       </div>
 
-      {/* Session Header */}
+      {/* Session Header with subtle BWF court blueprint */}
       <div
-        className="border border-border bg-card surface-card p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4"
+        className="relative overflow-hidden border border-border bg-card surface-card p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4"
         style={{ borderRadius: "var(--radius)" }}
       >
-        <div className="min-w-0 space-y-1.5">
+        <BroadcastCourtBlueprint
+          showSpecs={false}
+          opacity={0.065}
+          className="absolute inset-0 size-full"
+        />
+        <div className="relative min-w-0 space-y-1.5">
           <div className="flex items-center gap-2 flex-wrap">
             <h1 className="text-2xl sm:text-3xl font-heading font-bold tracking-tight">
               {session.name}

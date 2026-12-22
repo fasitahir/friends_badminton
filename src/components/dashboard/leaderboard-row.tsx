@@ -4,13 +4,11 @@ import { cn } from "@/lib/utils";
 import { getAvatarColor } from "@/lib/player-stats";
 import { EloBadge } from "@/components/ui/elo-badge";
 import { PlayerLeftIcon } from "@/components/players/player-left-icon";
-
-function getRankClasses(idx: number) {
-  if (idx === 0) return "font-heading text-xl sm:text-2xl font-bold text-foreground";
-  if (idx === 1) return "font-heading text-lg sm:text-xl font-semibold text-foreground";
-  if (idx === 2) return "font-heading text-base sm:text-lg font-semibold text-foreground";
-  return "font-mono text-xs sm:text-sm text-muted-foreground";
-}
+import {
+  FlightSeedBadge,
+  TopSeedApex,
+  type SeedRank,
+} from "@/components/brand/badminton-artifacts";
 
 export interface LeaderboardRowProps {
   rank: number;
@@ -22,6 +20,7 @@ export interface LeaderboardRowProps {
   leftAt?: string | null;
   isHighlighted: boolean;
   isLeader: boolean;
+  isEloLeader?: boolean;
   winStreak?: number;
   lossStreak?: number;
   totalSets?: number;
@@ -42,6 +41,7 @@ export function LeaderboardRow({
   leftAt,
   isHighlighted,
   isLeader,
+  isEloLeader = false,
   winStreak = 0,
   lossStreak = 0,
   totalSets = 0,
@@ -54,6 +54,7 @@ export function LeaderboardRow({
   const isOnFire = winStreak >= 3;
   const isCold = lossStreak >= 3 && totalSets > 0 && !isLeader;
   const avatarColor = getAvatarColor(name);
+  const seedRank = rank < 3 ? ((rank + 1) as SeedRank) : null;
 
   return (
     <Link
@@ -69,9 +70,15 @@ export function LeaderboardRow({
         <span className="absolute left-0 inset-y-0 w-0.5 bg-accent" aria-hidden="true" />
       )}
 
-      {/* Rank */}
-      <div className={cn("w-6 sm:w-8 text-right shrink-0 tabular-nums", getRankClasses(rank))}>
-        {rank + 1}.
+      {/* Rank: technical seed shield for top 3, clean mono numeral below */}
+      <div className="w-7 sm:w-8 flex items-center justify-center shrink-0 tabular-nums">
+        {seedRank ? (
+          <FlightSeedBadge rank={seedRank} />
+        ) : (
+          <span className="font-mono text-xs sm:text-sm text-muted-foreground">
+            {rank + 1}.
+          </span>
+        )}
       </div>
 
       {/* Semantic OKLCH avatar square */}
@@ -83,7 +90,7 @@ export function LeaderboardRow({
         {name.charAt(0).toUpperCase()}
       </div>
 
-      {/* Identity + single streak badge + optional progress bar */}
+      {/* Identity + TopSeedApex + single streak badge + optional progress bar */}
       <div className="flex-1 min-w-0 flex flex-col justify-center">
         <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
           <span
@@ -98,6 +105,7 @@ export function LeaderboardRow({
           >
             {name}
           </span>
+          {isEloLeader && <TopSeedApex size={18} />}
           {hasLeft && <PlayerLeftIcon leftAt={leftAt} size="sm" />}
           <EloBadge elo={elo} size="xs" />
 

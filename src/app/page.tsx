@@ -11,6 +11,10 @@ import { computeMonthlyEntries, currentMonthKey } from "@/lib/monthly";
 import { buildAllTimeStats, enrichPlayersWithStats } from "@/lib/player-stats";
 import type { MatchWithGames, Player } from "@/lib/supabase/types";
 import { LeaderboardTabs } from "@/components/dashboard/leaderboard-tabs";
+import {
+  BroadcastCourtBlueprint,
+  TopSeedApex,
+} from "@/components/brand/badminton-artifacts";
 
 // ISR: serve from cache, revalidate in background every 60 s
 export const revalidate = 60;
@@ -46,7 +50,7 @@ export default async function DashboardPage() {
         ? initialEntries[0]
         : null;
 
-  // Final Boss: active players only (exclude departed players)
+  // Top Seed (#1 Elo): active players only (exclude departed players)
   const topEloPlayer = [...allTimeStats]
     .filter((p) => !p.has_left)
     .sort((a, b) => (b.elo || 0) - (a.elo || 0))[0];
@@ -66,7 +70,7 @@ export default async function DashboardPage() {
       subValue: topWinRateEntry ? topWinRateEntry.player.name : null,
     },
     {
-      label: "Final Boss",
+      label: "Court #1 · Top Seed",
       value: topEloPlayer ? Math.round(topEloPlayer.elo || 0) : "—",
       subValue: topEloPlayer ? topEloPlayer.name : null,
       highlight: true,
@@ -80,11 +84,11 @@ export default async function DashboardPage() {
       {/* Header Panel */}
       <div className="flex flex-col">
         <h1 className="text-3xl sm:text-4xl font-heading tracking-tight uppercase mb-1">
-          Badminton Log
+          Court Log
         </h1>
         <div className="flex items-center gap-4">
           <p className="text-muted-foreground font-mono text-xs tracking-widest uppercase">
-            System Status: {isConfigured ? "Active" : "Unconnected (Demo Mode)"}
+            Club Telemetry · {isConfigured ? "Live Court Index" : "Demo Court (Unconnected)"}
           </p>
           <div className="flex-1 h-px bg-border hidden sm:block" />
         </div>
@@ -111,21 +115,26 @@ export default async function DashboardPage() {
         </div>
       )}
 
-      {/* Stat Blocks (Instrument Cluster) */}
+      {/* Stat Blocks (Instrument Cluster with Broadcast Court Schematic Backdrop) */}
       <div
-        className="grid grid-cols-2 sm:grid-cols-4 border border-border bg-card surface-card overflow-hidden"
+        className="relative grid grid-cols-2 sm:grid-cols-4 border border-border bg-card surface-card overflow-hidden"
         style={{ borderRadius: "var(--radius)" }}
       >
+        <BroadcastCourtBlueprint
+          opacity={0.07}
+          className="absolute inset-0 size-full"
+        />
         {statCards.map((stat) => (
           <div
             key={stat.label}
-            className="flex flex-col px-4 py-5 sm:px-7 sm:py-6 border-r border-b sm:border-b-0 border-border last:border-r-0 [&:nth-child(2)]:border-r-0 sm:[&:nth-child(2)]:border-r [&:nth-child(3)]:border-b-0 [&:nth-child(4)]:border-b-0"
+            className="relative flex flex-col px-4 py-5 sm:px-7 sm:py-6 border-r border-b sm:border-b-0 border-border last:border-r-0 [&:nth-child(2)]:border-r-0 sm:[&:nth-child(2)]:border-r [&:nth-child(3)]:border-b-0 [&:nth-child(4)]:border-b-0"
           >
             <span
-              className="text-[10px] font-mono uppercase tracking-[0.2em] mb-2 text-muted-foreground"
+              className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.18em] mb-2 text-muted-foreground"
               style={stat.highlight ? { color: "var(--color-elo)" } : undefined}
             >
-              {stat.label}
+              {stat.highlight && <TopSeedApex size={15} />}
+              <span>{stat.label}</span>
             </span>
             <div
               className="font-mono text-3xl sm:text-4xl text-foreground tabular-nums"
@@ -154,6 +163,7 @@ export default async function DashboardPage() {
             initialMonth={currentMonth}
             initialEntries={initialEntries}
             allTimeStats={allTimeStats}
+            eloLeaderId={topEloPlayer?.id ?? null}
           />
         </div>
 

@@ -13,6 +13,7 @@ interface LeaderboardTabsProps {
   initialMonth: string;
   initialEntries: MonthlyEntry[];
   allTimeStats: AllTimeStat[];
+  eloLeaderId?: string | null;
 }
 
 export function LeaderboardTabs({
@@ -21,6 +22,7 @@ export function LeaderboardTabs({
   initialMonth,
   initialEntries,
   allTimeStats,
+  eloLeaderId,
 }: LeaderboardTabsProps) {
   return (
     <Tabs defaultValue="winrate" className="w-full">
@@ -43,11 +45,12 @@ export function LeaderboardTabs({
           initialMonth={initialMonth}
           initialEntries={initialEntries}
           allTimeStats={allTimeStats}
+          eloLeaderId={eloLeaderId}
         />
       </TabsContent>
 
       <TabsContent value="elo" className="mt-0">
-        <LiveLeaderboard players={players} />
+        <LiveLeaderboard players={players} eloLeaderId={eloLeaderId} />
       </TabsContent>
     </Tabs>
   );

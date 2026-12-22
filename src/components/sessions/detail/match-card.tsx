@@ -139,6 +139,16 @@ export function MatchCard({
               const p2Won = g.winning_pair_id === g.pair2_id;
               const p1Delta = g.pair1_elo_change;
               const p2Delta = g.pair2_elo_change;
+              const hi = Math.max(g.pair1_score, g.pair2_score);
+              const lo = Math.min(g.pair1_score, g.pair2_score);
+              const setTag =
+                hi === 30 && lo === 29
+                  ? { text: "Golden Pt", color: "var(--color-elo)" }
+                  : hi > 21 && lo >= 20
+                    ? { text: "Deuce", color: "var(--color-elo)" }
+                    : hi >= 21 && hi - lo >= 10
+                      ? { text: "Dominant", color: "var(--color-win)" }
+                      : null;
 
               return (
                 <div
@@ -191,9 +201,9 @@ export function MatchCard({
                     )}
                   </div>
 
-                  {/* Score Pill */}
-                  <div className="flex flex-col items-center shrink-0">
-                    <span className="text-[10px] font-mono uppercase text-muted-foreground mb-0.5">
+                  {/* Score Pill + BWF Set Tag */}
+                  <div className="flex flex-col items-center shrink-0 gap-1">
+                    <span className="text-[10px] font-mono uppercase text-muted-foreground leading-none">
                       Set {g.game_number}
                     </span>
                     <div
@@ -208,6 +218,19 @@ export function MatchCard({
                         {g.pair2_score}
                       </span>
                     </div>
+                    {setTag && (
+                      <span
+                        className="text-[9px] font-mono uppercase tracking-wider px-1.5 py-0.5 border leading-none"
+                        style={{
+                          color: setTag.color,
+                          borderColor: `color-mix(in oklch, ${setTag.color} 35%, transparent)`,
+                          backgroundColor: `color-mix(in oklch, ${setTag.color} 10%, transparent)`,
+                          borderRadius: "var(--radius-sm)",
+                        }}
+                      >
+                        {setTag.text}
+                      </span>
+                    )}
                   </div>
 
                   {/* Side 2 */}

@@ -21,7 +21,32 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { NetTapeDivider } from "@/components/brand/badminton-artifacts";
 import { formatPairName, type PrefillMatch } from "./types";
+
+function describeBwfScore(s1: number, s2: number): {
+  label: string;
+  tone: "win" | "elo" | "muted" | "warn";
+} | null {
+  if (s1 === s2) return null;
+  const hi = Math.max(s1, s2);
+  const lo = Math.min(s1, s2);
+  const diff = hi - lo;
+
+  if (hi === 30 && lo === 29) {
+    return { label: "Golden Point · 30–29", tone: "elo" };
+  }
+  if (hi > 21 && hi <= 30 && lo >= 20 && diff === 2) {
+    return { label: `Deuce / Setting · ${hi}–${lo}`, tone: "elo" };
+  }
+  if (hi === 21 && lo <= 19) {
+    return { label: diff >= 10 ? "Dominant 21-pt Win" : "BWF 21-pt Set", tone: "win" };
+  }
+  if (hi === 15 && lo <= 13) {
+    return { label: "15-pt Short Set", tone: "muted" };
+  }
+  return { label: "Custom Score", tone: "warn" };
+}
 
 interface GameDraft {
   pair1_id: string;
@@ -397,28 +422,52 @@ export function MatchForm({
       <div className="flex flex-col gap-4">
         {games.map((game, idx) => {
           const isTied = game.pair1_score === game.pair2_score;
+          const bwfStatus = describeBwfScore(game.pair1_score, game.pair2_score);
+          const inSetting = game.pair1_score >= 20 || game.pair2_score >= 20;
 
           return (
             <div
               key={idx}
-              className="border border-border bg-secondary/30 p-3.5 flex flex-col gap-3"
+              className="border border-border bg-secondary/30 p-3.5 flex flex-col gap-2.5"
               style={{ borderRadius: "var(--radius)" }}
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-mono font-bold uppercase tracking-wider text-foreground">
-                  Set {idx + 1}
-                </span>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-mono font-bold uppercase tracking-wider text-foreground">
+                    Set {idx + 1}
+                  </span>
+                  {bwfStatus && (
+                    <span
+                      className="text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 border"
+                      style={{
+                        borderRadius: "var(--radius-sm)",
+                        color:
+                          bwfStatus.tone === "win"
+                            ? "var(--color-win)"
+                            : bwfStatus.tone === "elo"
+                              ? "var(--color-elo)"
+                              : bwfStatus.tone === "warn"
+                                ? "var(--color-temp)"
+                                : "var(--muted-foreground)",
+                        borderColor: "var(--border)",
+                        backgroundColor: "var(--card)",
+                      }}
+                    >
+                      {bwfStatus.label}
+                    </span>
+                  )}
+                </div>
                 <div className="flex items-center gap-1">
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
                     onClick={() => swapSides(idx)}
-                    aria-label={`Swap sides for set ${idx + 1}`}
+                    aria-label={`Swap court ends for set ${idx + 1}`}
                     className="h-8 px-2 text-xs gap-1 text-muted-foreground hover:text-foreground"
                   >
                     <ArrowLeftRight className="size-3.5" aria-hidden="true" />
-                    <span>Swap</span>
+                    <span>Swap Ends</span>
                   </Button>
                   {games.length > 1 && (
                     <Button
@@ -435,7 +484,7 @@ export function MatchForm({
                 </div>
               </div>
 
-              {/* Side 1 & Side 2 chip pickers */}
+              {/* Left Court (Side 1) & Right Court (Side 2) separated by woven NetTapeDivider */}
               {([1, 2] as const).map((side) => {
                 const selectedPairId = side === 1 ? game.pair1_id : game.pair2_id;
                 const otherPairId = side === 1 ? game.pair2_id : game.pair1_id;
@@ -444,159 +493,175 @@ export function MatchForm({
                   quickTarget?.gameIdx === idx && quickTarget?.side === side;
 
                 return (
-                  <div
-                    key={side}
-                    className="border border-border bg-card p-3 flex flex-col gap-2.5"
-                    style={{ borderRadius: "var(--radius-sm)" }}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
-                        Side {side}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (isBuildingHere) {
-                            setQuickTarget(null);
-                            setQuickSelected([]);
-                          } else {
-                            setQuickTarget({ gameIdx: idx, side });
-                            setQuickSelected([]);
-                          }
-                        }}
-                        className="text-[11px] font-mono uppercase text-accent hover:underline"
-                      >
-                        {isBuildingHere
-                          ? "Cancel"
-                          : `+ Quick ${matchType === "singles" ? "Player" : "Pair"}`}
-                      </button>
-                    </div>
-
-                    {/* Quick pair chips */}
-                    {eligiblePairs.length > 0 && !isBuildingHere && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {eligiblePairs.map((pair) => {
-                          const active = selectedPairId === pair.id;
-                          const disabled = otherPairId === pair.id;
-                          return (
-                            <button
-                              key={pair.id}
-                              type="button"
-                              disabled={disabled}
-                              onClick={() =>
-                                updateGame(
-                                  idx,
-                                  side === 1 ? { pair1_id: pair.id } : { pair2_id: pair.id }
-                                )
-                              }
-                              className={cn(
-                                "px-2.5 py-1.5 min-h-9 text-xs border transition-colors",
-                                active
-                                  ? "border-accent bg-accent text-accent-foreground font-semibold"
-                                  : "border-border bg-secondary/40 text-foreground hover:border-ring",
-                                disabled && "opacity-35 cursor-not-allowed"
-                              )}
-                              style={{ borderRadius: "var(--radius-sm)" }}
-                            >
-                              {formatPairName(pair)}
-                            </button>
-                          );
-                        })}
+                  <div key={side} className="flex flex-col gap-2">
+                    {side === 2 && <NetTapeDivider label="NET · 1.55M" />}
+                    <div
+                      className="border border-border bg-card p-3 flex flex-col gap-2.5"
+                      style={{ borderRadius: "var(--radius-sm)" }}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
+                          {side === 1 ? "Left Court · Side 1" : "Right Court · Side 2"}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (isBuildingHere) {
+                              setQuickTarget(null);
+                              setQuickSelected([]);
+                            } else {
+                              setQuickTarget({ gameIdx: idx, side });
+                              setQuickSelected([]);
+                            }
+                          }}
+                          className="text-[11px] font-mono uppercase text-accent hover:underline"
+                        >
+                          {isBuildingHere
+                            ? "Cancel"
+                            : `+ Quick ${matchType === "singles" ? "Player" : "Pair"}`}
+                        </button>
                       </div>
-                    )}
 
-                    {/* Inline 2-tap player chip builder */}
-                    {(isBuildingHere || eligiblePairs.length === 0) && (
-                      <div className="flex flex-col gap-2 pt-1">
-                        <p className="text-[11px] font-mono text-muted-foreground">
-                          Tap {matchType === "singles" ? "1 player" : "2 players"} to create Side {side}:
-                        </p>
+                      {/* Quick pair chips */}
+                      {eligiblePairs.length > 0 && !isBuildingHere && (
                         <div className="flex flex-wrap gap-1.5">
-                          {activePlayers.map((p) => {
-                            const picked = isBuildingHere && quickSelected.includes(p.id);
+                          {eligiblePairs.map((pair) => {
+                            const active = selectedPairId === pair.id;
+                            const disabled = otherPairId === pair.id;
                             return (
                               <button
-                                key={p.id}
+                                key={pair.id}
                                 type="button"
-                                disabled={quickBusy}
-                                onClick={() => {
-                                  if (!isBuildingHere) {
-                                    setQuickTarget({ gameIdx: idx, side });
-                                    setQuickSelected([]);
-                                  }
-                                  void handleToggleQuickPlayer(p.id);
-                                }}
+                                disabled={disabled}
+                                onClick={() =>
+                                  updateGame(
+                                    idx,
+                                    side === 1 ? { pair1_id: pair.id } : { pair2_id: pair.id }
+                                  )
+                                }
                                 className={cn(
                                   "px-2.5 py-1.5 min-h-9 text-xs border transition-colors",
-                                  picked
+                                  active
                                     ? "border-accent bg-accent text-accent-foreground font-semibold"
-                                    : "border-border bg-background hover:border-accent"
+                                    : "border-border bg-secondary/40 text-foreground hover:border-ring",
+                                  disabled && "opacity-35 cursor-not-allowed"
                                 )}
                                 style={{ borderRadius: "var(--radius-sm)" }}
                               >
-                                {p.name}
+                                {formatPairName(pair)}
                               </button>
                             );
                           })}
                         </div>
-                      </div>
-                    )}
+                      )}
 
-                    {/* Thumb-friendly score stepper + quick 21 */}
-                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/60">
-                      <span className="text-xs font-mono text-muted-foreground truncate">
-                        {selectedPairId
-                          ? formatPairName(localPairs.find((p) => p.id === selectedPairId))
-                          : "Unassigned"}
-                      </span>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() =>
-                            updateGame(idx, side === 1 ? { pair1_score: 21 } : { pair2_score: 21 })
-                          }
-                          className="h-10 px-2.5 font-mono text-xs"
-                          title="Set score to 21"
-                        >
-                          21
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon"
-                          aria-label={`Decrease Side ${side} score`}
-                          onClick={() => adjustScore(idx, side, -1)}
-                          className="size-10"
-                        >
-                          <Minus className="size-4" />
-                        </Button>
-                        <Input
-                          type="number"
-                          min={0}
-                          max={99}
-                          aria-label={`Side ${side} score for set ${idx + 1}`}
-                          value={score}
-                          onChange={(e) => {
-                            const val = Math.max(0, Math.min(99, parseInt(e.target.value, 10) || 0));
-                            updateGame(
-                              idx,
-                              side === 1 ? { pair1_score: val } : { pair2_score: val }
-                            );
-                          }}
-                          className="w-14 h-10 text-center font-mono text-base font-bold tabular-nums px-1"
-                        />
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon"
-                          aria-label={`Increase Side ${side} score`}
-                          onClick={() => adjustScore(idx, side, 1)}
-                          className="size-10"
-                        >
-                          <Plus className="size-4" />
-                        </Button>
+                      {/* Inline 2-tap player chip builder */}
+                      {(isBuildingHere || eligiblePairs.length === 0) && (
+                        <div className="flex flex-col gap-2 pt-1">
+                          <p className="text-[11px] font-mono text-muted-foreground">
+                            Tap {matchType === "singles" ? "1 player" : "2 players"} to assign Side {side}:
+                          </p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {activePlayers.map((p) => {
+                              const picked = isBuildingHere && quickSelected.includes(p.id);
+                              return (
+                                <button
+                                  key={p.id}
+                                  type="button"
+                                  disabled={quickBusy}
+                                  onClick={() => {
+                                    if (!isBuildingHere) {
+                                      setQuickTarget({ gameIdx: idx, side });
+                                      setQuickSelected([]);
+                                    }
+                                    void handleToggleQuickPlayer(p.id);
+                                  }}
+                                  className={cn(
+                                    "px-2.5 py-1.5 min-h-9 text-xs border transition-colors",
+                                    picked
+                                      ? "border-accent bg-accent text-accent-foreground font-semibold"
+                                      : "border-border bg-background hover:border-accent"
+                                  )}
+                                  style={{ borderRadius: "var(--radius-sm)" }}
+                                >
+                                  {p.name}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Thumb-friendly score stepper + BWF 21/30 quick presets */}
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/60">
+                        <span className="text-xs font-mono text-muted-foreground truncate">
+                          {selectedPairId
+                            ? formatPairName(localPairs.find((p) => p.id === selectedPairId))
+                            : "Unassigned"}
+                        </span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              updateGame(idx, side === 1 ? { pair1_score: 21 } : { pair2_score: 21 })
+                            }
+                            className="h-10 px-2.5 font-mono text-xs"
+                            title="BWF game point (21)"
+                          >
+                            21
+                          </Button>
+                          {inSetting && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() =>
+                                updateGame(idx, side === 1 ? { pair1_score: 30 } : { pair2_score: 30 })
+                              }
+                              className="h-10 px-2 font-mono text-xs"
+                              title="BWF Golden Point cap (30)"
+                            >
+                              30
+                            </Button>
+                          )}
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            aria-label={`Decrease Side ${side} score`}
+                            onClick={() => adjustScore(idx, side, -1)}
+                            className="size-10"
+                          >
+                            <Minus className="size-4" />
+                          </Button>
+                          <Input
+                            type="number"
+                            min={0}
+                            max={99}
+                            aria-label={`Side ${side} score for set ${idx + 1}`}
+                            value={score}
+                            onChange={(e) => {
+                              const val = Math.max(0, Math.min(99, parseInt(e.target.value, 10) || 0));
+                              updateGame(
+                                idx,
+                                side === 1 ? { pair1_score: val } : { pair2_score: val }
+                              );
+                            }}
+                            className="w-14 h-10 text-center font-mono text-base font-bold tabular-nums px-1"
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            aria-label={`Increase Side ${side} score`}
+                            onClick={() => adjustScore(idx, side, 1)}
+                            className="size-10"
+                          >
+                            <Plus className="size-4" />
+                          </Button>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -605,7 +670,7 @@ export function MatchForm({
 
               {isTied && (
                 <p className="text-[11px] font-mono text-destructive">
-                  Scores are currently tied — badminton sets require a winner.
+                  Scores are tied ({game.pair1_score}–{game.pair2_score}) — badminton sets require a winner (win by 2 in setting, capped at 30).
                 </p>
               )}
             </div>

@@ -2,12 +2,15 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ShieldCheck } from "lucide-react";
 import { login } from "@/app/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import {
+  BroadcastCourtBlueprint,
+  RacketShuttleCrest,
+} from "@/components/brand/badminton-artifacts";
 
 export function LoginForm() {
   const [error, setError] = useState("");
@@ -31,18 +34,25 @@ export function LoginForm() {
   }
 
   return (
-    <Card className="w-full max-w-sm">
-      <CardHeader className="space-y-1.5">
-        <div className="flex items-center gap-2 text-muted-foreground font-mono text-[10px] uppercase tracking-[0.2em]">
-          <ShieldCheck className="size-3.5 text-accent" />
-          <span>Admin Access</span>
-        </div>
-        <CardTitle className="text-2xl font-heading tracking-tight">Sign In</CardTitle>
-        <CardDescription>
-          Sign in to manage players, sessions, schedules, and live match scores.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
+    <Card className="w-full max-w-sm relative overflow-hidden">
+      <div className="relative border-b border-border/70 pb-4">
+        <BroadcastCourtBlueprint
+          showSpecs={false}
+          opacity={0.07}
+          className="absolute inset-0 size-full"
+        />
+        <CardHeader className="relative space-y-2 pb-0">
+          <div className="flex items-center gap-2 text-muted-foreground font-mono text-[10px] uppercase tracking-[0.2em]">
+            <RacketShuttleCrest size={20} className="text-foreground" />
+            <span>Umpire &amp; Admin Desk</span>
+          </div>
+          <CardTitle className="text-2xl font-heading tracking-tight">Sign In</CardTitle>
+          <CardDescription>
+            Sign in to log live sets, manage court rotations, and update club rosters.
+          </CardDescription>
+        </CardHeader>
+      </div>
+      <CardContent className="pt-4">
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="username">Username</Label>

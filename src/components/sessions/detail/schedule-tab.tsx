@@ -28,6 +28,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { CourtTacticalBoard } from "@/components/brand/badminton-artifacts";
 import { normalizePlayerKey, type PrefillMatch, type SessionScheduleRow } from "./types";
 
 interface ScheduleTabProps {
@@ -302,25 +303,32 @@ export function ScheduleTab({
                   )}
                 </div>
 
-                <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                  <span
-                    className={`text-sm truncate ${
-                      recorded?.team1Won ? "font-bold text-win" : "font-medium text-foreground"
-                    }`}
-                  >
-                    {t1Names}
-                  </span>
-                  <span className="text-xs font-mono font-bold text-muted-foreground">VS</span>
-                  <span
-                    className={`text-sm truncate text-right ${
-                      recorded && !recorded.team1Won
-                        ? "font-bold text-win"
-                        : "font-medium text-foreground"
-                    }`}
-                  >
-                    {t2Names}
-                  </span>
-                </div>
+                {isUpNext ? (
+                  <CourtTacticalBoard
+                    side1={[row.t1_player1?.name ?? "?", row.t1_player2?.name ?? "?"]}
+                    side2={[row.t2_player1?.name ?? "?", row.t2_player2?.name ?? "?"]}
+                  />
+                ) : (
+                  <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                    <span
+                      className={`text-sm truncate ${
+                        recorded?.team1Won ? "font-bold text-win" : "font-medium text-foreground"
+                      }`}
+                    >
+                      {t1Names}
+                    </span>
+                    <span className="text-xs font-mono font-bold text-muted-foreground">VS</span>
+                    <span
+                      className={`text-sm truncate text-right ${
+                        recorded && !recorded.team1Won
+                          ? "font-bold text-win"
+                          : "font-medium text-foreground"
+                      }`}
+                    >
+                      {t2Names}
+                    </span>
+                  </div>
+                )}
 
                 {row.sitting_out && (
                   <p className="text-[11px] font-mono text-muted-foreground flex items-center gap-1 pt-1.5 border-t border-border/60">
