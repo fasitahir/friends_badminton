@@ -1,20 +1,27 @@
-import { createClient } from "@/lib/supabase/server";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { SessionDetail } from "@/components/sessions/session-detail";
-import { getIsAdmin, getIsSuperAdmin } from "@/lib/auth";
-import { getSessionSchedule } from "@/lib/data";
+import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getAdmin } from "@/lib/auth";
+import { getPlayers, getSessionById, getSessionSchedule } from "@/lib/data";
+import { SessionDetail } from "@/components/sessions/detail/session-detail";
+import type {
+  MatchWithDetails,
+  PairWithPlayers,
+  Player,
+  TeamWithMembers,
+} from "@/lib/supabase/types";
+import type { SessionScheduleRow } from "@/components/sessions/detail/types";
 
-export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
   const { id } = await params;
-  const supabase = await createClient();
-  const { data: session } = await supabase
-    .from("sessions")
-    .select("name")
-    .eq("id", id)
-    .single();
+  const session = await getSessionById(id);
   return {
-    title: session ? `${session.name} — Shuttle Stats` : "Session Not Found",
+    title: session ? session.name : "Session Not Found",
   };
 }
 
@@ -24,86 +31,79 @@ export default async function SessionDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+
+  // Parallelize auth, session header, and all session-scoped relations via nested selects
   const supabase = await createClient();
-  const isAdmin = await getIsAdmin();
-  const isSuperAdmin = await getIsSuperAdmin();
-
-  const { data: session } = await supabase
-    .from("sessions")
-    .select("*")
-    .eq("id", id)
-    .single();
-
-  if (!session) notFound();
-
-  // Fetch all teams for this session first
-  const { data: teams } = await supabase
-    .from("teams")
-    .select("*")
-    .eq("session_id", id);
-
-  const teamIds = teams?.map((t) => t.id) || [];
-
-  // Fetch all matches for this session first
-  const { data: matches } = await supabase
-    .from("matches")
-    .select(
-      "*, team1:teams!matches_team1_id_fkey(*), team2:teams!matches_team2_id_fkey(*), winning_team:teams!matches_winning_team_id_fkey(*)"
-    )
-    .eq("session_id", id)
-    .order("created_at", { ascending: false });
-
-  const matchIds = matches?.map((m) => m.id) || [];
-
-  // Now fetch related data in parallel — no N+1 sub-queries
   const [
-    { data: teamMembers },
-    { data: pairs },
-    { data: allPlayers },
-    { data: matchGames },
+    admin,
+    session,
+    teamsRes,
+    matchesRes,
+    pairsRes,
+    allPlayers,
     schedule,
   ] = await Promise.all([
-    teamIds.length > 0
-      ? supabase
-          .from("team_members")
-          .select("*, player:players(*)")
-          .in("team_id", teamIds)
-      : Promise.resolve({ data: [] }),
+    getAdmin(),
+    getSessionById(id),
+    supabase
+      .from("teams")
+      .select("*, team_members(player:players(*))")
+      .eq("session_id", id),
+    supabase
+      .from("matches")
+      .select(`
+        *,
+        team1:teams!matches_team1_id_fkey(*),
+        team2:teams!matches_team2_id_fkey(*),
+        winning_team:teams!matches_winning_team_id_fkey(*),
+        games:match_games(
+          *,
+          pair1:pairs!match_games_pair1_id_fkey(*, player1:players!pairs_player1_id_fkey(*), player2:players!pairs_player2_id_fkey(*)),
+          pair2:pairs!match_games_pair2_id_fkey(*, player1:players!pairs_player1_id_fkey(*), player2:players!pairs_player2_id_fkey(*)),
+          winning_pair:pairs!match_games_winning_pair_id_fkey(*, player1:players!pairs_player1_id_fkey(*), player2:players!pairs_player2_id_fkey(*))
+        )
+      `)
+      .eq("session_id", id)
+      .order("created_at", { ascending: false }),
     supabase
       .from("pairs")
       .select("*, player1:players!pairs_player1_id_fkey(*), player2:players!pairs_player2_id_fkey(*)")
       .eq("session_id", id),
-    supabase.from("players").select("*").order("name"),
-    matchIds.length > 0
-      ? supabase
-          .from("match_games")
-          .select(`
-            *,
-            pair1:pairs!match_games_pair1_id_fkey(*, player1:players!pairs_player1_id_fkey(*), player2:players!pairs_player2_id_fkey(*)),
-            pair2:pairs!match_games_pair2_id_fkey(*, player1:players!pairs_player1_id_fkey(*), player2:players!pairs_player2_id_fkey(*)),
-            winning_pair:pairs!match_games_winning_pair_id_fkey(*, player1:players!pairs_player1_id_fkey(*), player2:players!pairs_player2_id_fkey(*))
-          `)
-          .in("match_id", matchIds)
-          .order("game_number")
-      : Promise.resolve({ data: [] }),
+    getPlayers(),
     getSessionSchedule(id),
   ]);
 
-  // Group team members by team
-  const teamsWithMembers = (teams || []).map((team) => ({
-    ...team,
-    members: (teamMembers || [])
-      .filter((tm) => tm.team_id === team.id)
-      .map((tm) => tm.player),
-  }));
+  if (!session) notFound();
 
-  // The admins table is private: only superadmins see who recorded/edited a
-  // match, and the usernames are looked up server-side with the admin client.
+  const isAdmin = !!admin;
+  const isSuperAdmin = admin?.role === "superadmin";
+
+  type RawTeamRow = {
+    id: string;
+    session_id: string;
+    name: string;
+    team_members?: { player: Player | null }[];
+  };
+
+  const teamsWithMembers: TeamWithMembers[] = ((teamsRes.data ?? []) as unknown as RawTeamRow[]).map(
+    (team) => ({
+      id: team.id,
+      session_id: team.session_id,
+      name: team.name,
+      members: (team.team_members ?? [])
+        .map((tm) => tm.player)
+        .filter((p): p is Player => Boolean(p)),
+    })
+  );
+
+  const rawMatches = (matchesRes.data ?? []) as unknown as MatchWithDetails[];
+
+  // Only superadmins see who recorded/edited a match; looked up server-side via admin client.
   const adminNames = new Map<string, string>();
   if (isSuperAdmin) {
     const adminIds = [
       ...new Set(
-        (matches || [])
+        rawMatches
           .flatMap((m) => [m.created_by, m.updated_by])
           .filter((v): v is string => typeof v === "string")
       ),
@@ -113,31 +113,32 @@ export default async function SessionDetailPage({
         .from("admins")
         .select("id, username")
         .in("id", adminIds);
-      for (const a of admins || []) adminNames.set(a.id, a.username);
+      for (const a of admins ?? []) adminNames.set(a.id, a.username);
     }
   }
-  const adminRef = (id: string | null) =>
-    id && adminNames.has(id) ? { id, username: adminNames.get(id)! } : null;
 
-  // Attach games to matches
-  const matchesWithGames = (matches || []).map((match) => ({
+  const adminRef = (adminId: string | null | undefined) =>
+    adminId && adminNames.has(adminId)
+      ? { id: adminId, username: adminNames.get(adminId)!, role: "admin" as const, created_at: "" }
+      : null;
+
+  const matchesWithGames: MatchWithDetails[] = rawMatches.map((match) => ({
     ...match,
     created_by_admin: adminRef(match.created_by),
     updated_by_admin: adminRef(match.updated_by),
-    games: (matchGames || []).filter((g) => g.match_id === match.id),
+    games: [...(match.games ?? [])].sort((a, b) => a.game_number - b.game_number),
   }));
 
   return (
     <SessionDetail
       session={session}
       teams={teamsWithMembers}
-      pairs={pairs || []}
+      pairs={(pairsRes.data ?? []) as unknown as PairWithPlayers[]}
       matches={matchesWithGames}
-      allPlayers={allPlayers || []}
+      allPlayers={allPlayers}
       isAdmin={isAdmin}
       isSuperAdmin={isSuperAdmin}
-      schedule={schedule}
+      schedule={schedule as unknown as SessionScheduleRow[]}
     />
   );
 }
-

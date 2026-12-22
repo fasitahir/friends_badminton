@@ -1,115 +1,112 @@
 "use client";
 
-import { useState, useCallback, useTransition } from "react";
-import { generateSessionSchedule } from "@/lib/scheduler";
-import type { ScheduleSummary, ScheduledMatch } from "@/lib/scheduler";
-import { saveSessionSchedule } from "@/app/actions";
-import { getEloTier } from "@/lib/elo";
+import { useState, useTransition } from "react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Armchair,
+  Check,
+  CheckCircle2,
+  Save,
+  Scale,
+  Shuffle,
+  Zap,
+} from "lucide-react";
+import { generateSessionSchedule, type ScheduleSummary, type ScheduledMatch } from "@/lib/scheduler";
+import { saveSessionSchedule } from "@/app/actions/schedule";
+import type { Player } from "@/lib/supabase/types";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
+import { EloBadge } from "@/components/ui/elo-badge";
 import { PlayerLeftIcon } from "@/components/players/player-left-icon";
-
-/* eslint-disable @typescript-eslint/no-explicit-any */
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function EloBadge({ elo }: { elo: number }) {
-  const tier = getEloTier(elo);
-  return (
-    <span
-      className={cn(
-        "text-[10px] font-semibold px-1.5 py-0.5 rounded-full border",
-        tier.bg,
-        tier.color
-      )}
-    >
-      {elo}
-    </span>
-  );
-}
-
-// ─── Player toggle card ───────────────────────────────────────────────────────
+import { cn } from "@/lib/utils";
 
 function PlayerToggle({
   player,
   selected,
   onToggle,
 }: {
-  player: any;
+  player: Player;
   selected: boolean;
   onToggle: () => void;
 }) {
-  const tier = getEloTier(player.elo_rating);
-
   return (
     <button
+      type="button"
       onClick={onToggle}
+      aria-pressed={selected}
       className={cn(
-        "relative flex items-center gap-2 px-3 py-2 rounded-[var(--radius)] border-2 text-left transition-colors duration-150 w-full",
+        "relative flex items-center gap-2.5 px-3 py-2.5 min-h-12 border text-left transition-[color,background-color,border-color] duration-150 w-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
         selected
-          ? "border-primary bg-primary/10"
-          : "border-border bg-card hover:border-primary/40 hover:bg-muted/40",
-        player.has_left && "opacity-60"
+          ? "border-accent bg-accent/10"
+          : "border-border bg-card hover:border-ring hover:bg-muted/40",
+        player.has_left && "opacity-65"
       )}
+      style={{ borderRadius: "var(--radius)" }}
     >
       {selected && (
-        <span className="absolute top-1 right-1 size-4 rounded-full bg-primary flex items-center justify-center text-[9px] text-primary-foreground font-bold">
-          ✓
+        <span
+          className="absolute top-1.5 right-1.5 size-4 bg-accent flex items-center justify-center text-accent-foreground"
+          style={{ borderRadius: "var(--radius-sm)" }}
+          aria-hidden="true"
+        >
+          <Check className="size-3" strokeWidth={2.5} />
         </span>
       )}
-      <span className="text-sm">{tier.emoji}</span>
-      <div className="flex flex-col gap-0.5 min-w-0 flex-1">
-        {/* Always show name (not nickname) */}
+      <div className="flex flex-col gap-1 min-w-0 flex-1 pr-4">
         <div className="flex items-center gap-1">
-          <span className="text-xs font-semibold truncate">{player.name}</span>
+          <span className="text-xs font-semibold truncate text-foreground">{player.name}</span>
           {player.has_left && <PlayerLeftIcon leftAt={player.left_at} size="sm" />}
         </div>
-        <EloBadge elo={player.elo_rating ?? 600} />
+        <EloBadge elo={player.elo_rating ?? 600} size="xs" showValue />
       </div>
     </button>
   );
 }
 
-// ─── Compact match card ───────────────────────────────────────────────────────
-
 function CompactMatchCard({ match }: { match: ScheduledMatch }) {
   const eloDiff = Math.abs(match.pair1.combinedElo - match.pair2.combinedElo);
+  const fairnessLabel = eloDiff < 100 ? "Very Fair" : eloDiff < 200 ? "Fair" : "Mismatch";
   const fairnessColor =
-    eloDiff < 100 ? "text-emerald-400" : eloDiff < 200 ? "text-yellow-400" : "text-orange-400";
+    eloDiff < 100 ? "var(--color-win)" : eloDiff < 200 ? "var(--color-elo)" : "var(--color-temp)";
 
   return (
-    <Card className="border-border/50 bg-muted/20">
+    <Card>
       <CardContent className="p-3">
         <div className="flex items-center gap-1.5 mb-2">
-          <Badge variant="outline" className="text-[10px] font-bold h-5">
+          <Badge variant="outline" className="text-[10px] font-mono font-bold h-5">
             #{match.matchNumber}
           </Badge>
-          <span className={cn("text-[9px] font-medium ml-auto", fairnessColor)}>
-            ⚖ {eloDiff < 100 ? "Very Fair" : eloDiff < 200 ? "Fair" : "Mismatch"}
+          <span
+            className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider ml-auto"
+            style={{ color: fairnessColor }}
+          >
+            <Scale className="size-3" aria-hidden="true" />
+            <span>{fairnessLabel}</span>
           </span>
         </div>
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1">
-          <div className="flex flex-col gap-0.5">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+          <div className="flex flex-col gap-0.5 min-w-0">
             {[match.pair1.player1, match.pair1.player2].map((p) => (
-              <span key={p.id} className="text-[11px] font-medium truncate">
-                {getEloTier(p.elo_rating).emoji} {p.name}
+              <span key={p.id} className="text-xs font-medium truncate">
+                {p.name}
               </span>
             ))}
           </div>
-          <span className="text-[10px] font-black text-muted-foreground/40">VS</span>
-          <div className="flex flex-col gap-0.5 items-end">
+          <span className="text-[10px] font-mono font-bold text-muted-foreground">VS</span>
+          <div className="flex flex-col gap-0.5 items-end min-w-0">
             {[match.pair2.player1, match.pair2.player2].map((p) => (
-              <span key={p.id} className="text-[11px] font-medium truncate">
-                {p.name} {getEloTier(p.elo_rating).emoji}
+              <span key={p.id} className="text-xs font-medium truncate">
+                {p.name}
               </span>
             ))}
           </div>
         </div>
         {match.sittingOut && (
-          <p className="text-[9px] text-muted-foreground text-center mt-1.5 pt-1.5 border-t border-border/30">
-            🪑 {match.sittingOut.name} sits out
+          <p className="text-[11px] font-mono text-muted-foreground flex items-center justify-center gap-1 mt-2 pt-1.5 border-t border-border/60">
+            <Armchair className="size-3" aria-hidden="true" />
+            <span>{match.sittingOut.name} sits out</span>
           </p>
         )}
       </CardContent>
@@ -117,12 +114,9 @@ function CompactMatchCard({ match }: { match: ScheduledMatch }) {
   );
 }
 
-// ─── Main: embedded in-session scheduler ─────────────────────────────────────
-
 interface InSessionSchedulerProps {
   sessionId: string;
-  allPlayers: any[];
-  /** Called after schedule is saved so parent can refresh */
+  allPlayers: Player[];
   onSaved: () => void;
   onCancel: () => void;
 }
@@ -143,39 +137,37 @@ export function InSessionScheduler({
   const pairCount = Math.floor(selectedPlayers.length / 2);
   const isOdd = selectedPlayers.length % 2 !== 0;
 
-  const togglePlayer = useCallback((id: string) => {
+  const togglePlayer = (id: string) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
-  }, []);
+  };
 
-  const generate = useCallback(() => {
+  const generate = () => {
     if (selectedPlayers.length < 4) return;
     try {
-      const result = generateSessionSchedule(selectedPlayers);
-      setSchedule(result);
+      setSchedule(generateSessionSchedule(selectedPlayers));
       setStep("preview");
       setError(null);
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not generate schedule.");
     }
-  }, [selectedPlayers]);
+  };
 
-  const regenerate = useCallback(() => {
-    if (!selectedPlayers.length) return;
+  const regenerate = () => {
+    if (selectedPlayers.length < 4) return;
     try {
-      const result = generateSessionSchedule(selectedPlayers);
-      setSchedule(result);
+      setSchedule(generateSessionSchedule(selectedPlayers));
       setError(null);
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not regenerate schedule.");
     }
-  }, [selectedPlayers]);
+  };
 
-  const handleSave = useCallback(() => {
+  const handleSave = () => {
     if (!schedule) return;
     setError(null);
     startTransition(async () => {
@@ -194,26 +186,23 @@ export function InSessionScheduler({
         onSaved();
       }
     });
-  }, [schedule, sessionId, onSaved]);
-
-  // ── Step: Select players ─────────────────────────────────────────────────
+  };
 
   if (step === "select") {
     return (
       <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <div>
-            <p className="text-sm font-semibold">Who&apos;s playing today?</p>
+            <p className="text-sm font-heading font-semibold">Who&apos;s playing today?</p>
             <p className="text-xs text-muted-foreground">
-              Select present players to generate a balanced schedule
+              Select present players to generate an Elo-balanced schedule
             </p>
           </div>
-          <Button variant="ghost" size="sm" className="text-xs" onClick={onCancel}>
+          <Button variant="ghost" size="sm" onClick={onCancel}>
             Cancel
           </Button>
         </div>
 
-        {/* Player grid */}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {allPlayers.map((p) => (
             <PlayerToggle
@@ -225,118 +214,146 @@ export function InSessionScheduler({
           ))}
         </div>
 
-        {/* Summary bar */}
         {selectedPlayers.length > 0 && (
-          <div className="flex items-center gap-3 px-3 py-2 rounded-lg bg-primary/5 border border-primary/20 text-xs">
+          <div
+            className="flex items-center flex-wrap gap-2 px-3 py-2 border border-border bg-secondary text-xs font-mono"
+            style={{ borderRadius: "var(--radius)" }}
+          >
             <span>
               <strong>{selectedPlayers.length}</strong> players →{" "}
               <strong>{pairCount}</strong> pairs →{" "}
               <strong>{(pairCount * (pairCount - 1)) / 2}</strong> matches
             </span>
             {isOdd && (
-              <span className="text-amber-400 ml-auto">⚠ 1 player rotates out</span>
+              <span
+                className="inline-flex items-center gap-1 ml-auto"
+                style={{ color: "var(--color-temp)" }}
+              >
+                <AlertTriangle className="size-3.5" aria-hidden="true" />
+                <span>1 player rotates out</span>
+              </span>
             )}
           </div>
         )}
 
-        {error && <p className="text-xs text-destructive">{error}</p>}
+        {error && (
+          <p role="alert" className="text-xs font-mono text-destructive">
+            {error}
+          </p>
+        )}
 
-        {/* Select all / clear */}
         <div className="flex gap-2">
           <Button
             variant="outline"
             size="sm"
-            className="flex-1 text-xs"
-            onClick={() => setSelectedIds(new Set(allPlayers.map((p) => p.id)))}
+            className="flex-1 h-10"
+            onClick={() =>
+              setSelectedIds(new Set(allPlayers.filter((p) => !p.has_left).map((p) => p.id)))
+            }
           >
-            Select All
+            Select Active
           </Button>
           <Button
             variant="outline"
             size="sm"
-            className="flex-1 text-xs"
+            className="flex-1 h-10"
             onClick={() => setSelectedIds(new Set())}
           >
             Clear
           </Button>
           <Button
             size="sm"
-            className="flex-1 text-xs font-semibold"
+            className="flex-1 h-10 gap-1.5"
             disabled={selectedPlayers.length < 4}
             onClick={generate}
           >
-            {selectedPlayers.length < 4
-              ? `Need ${4 - selectedPlayers.length} more`
-              : "⚡ Generate"}
+            <Zap className="size-3.5" aria-hidden="true" />
+            <span>
+              {selectedPlayers.length < 4
+                ? `Need ${4 - selectedPlayers.length} more`
+                : "Generate"}
+            </span>
           </Button>
         </div>
       </div>
     );
   }
 
-  // ── Step: Preview + Save ─────────────────────────────────────────────────
-
   return (
     <div className="flex flex-col gap-4">
-      {/* Stats bar */}
-      <div className="flex items-center gap-3 px-3 py-2.5 rounded-lg bg-primary/5 border border-primary/20 text-xs">
-        <span className="font-semibold text-primary">{schedule!.matches.length} matches</span>
+      <div
+        className="flex items-center flex-wrap gap-2.5 px-3 py-2.5 border border-border bg-secondary text-xs font-mono"
+        style={{ borderRadius: "var(--radius)" }}
+      >
+        <span className="font-semibold text-foreground">{schedule!.matches.length} matches</span>
         <span className="text-muted-foreground">·</span>
         <span>{schedule!.pairs.length} pairs</span>
         <span className="text-muted-foreground">·</span>
-        <span>avg ELO diff: <strong>{schedule!.averageEloDiff}</strong></span>
-        {schedule!.isBalanced && <span className="ml-auto text-emerald-400 font-medium">✅ Balanced</span>}
+        <span>
+          avg Elo diff: <strong>{schedule!.averageEloDiff}</strong>
+        </span>
+        {schedule!.isBalanced && (
+          <span className="ml-auto inline-flex items-center gap-1 text-win font-semibold">
+            <CheckCircle2 className="size-3.5" aria-hidden="true" />
+            <span>Balanced</span>
+          </span>
+        )}
       </div>
 
-      {/* Per-player counts */}
       <div className="flex flex-wrap gap-1.5">
         {schedule!.playerMatchCounts.map(({ player, count }) => (
           <div
             key={player.id}
-            className="flex items-center gap-1 px-2 py-1 rounded-full bg-muted/50 border border-border/40 text-[10px]"
+            className="flex items-center gap-1.5 px-2.5 py-1 bg-card border border-border text-xs"
+            style={{ borderRadius: "var(--radius-sm)" }}
           >
             <span className="font-medium">{player.name}</span>
-            <Badge variant="secondary" className="text-[10px] h-4 px-1">
+            <Badge variant="secondary" className="text-[10px] font-mono h-4 px-1.5">
               {count}
             </Badge>
           </div>
         ))}
       </div>
 
-      {/* Match list */}
       <div className="flex flex-col gap-2">
         {schedule!.matches.map((m) => (
           <CompactMatchCard key={m.matchNumber} match={m} />
         ))}
       </div>
 
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && (
+        <p role="alert" className="text-xs font-mono text-destructive">
+          {error}
+        </p>
+      )}
 
-      {/* Actions */}
       <div className="flex gap-2">
         <Button
           variant="outline"
           size="sm"
-          className="flex-1 text-xs"
+          className="flex-1 h-10 gap-1"
           onClick={() => setStep("select")}
         >
-          ← Back
+          <ArrowLeft className="size-3.5" aria-hidden="true" />
+          <span>Back</span>
         </Button>
         <Button
           variant="secondary"
           size="sm"
-          className="flex-1 text-xs"
+          className="flex-1 h-10 gap-1"
           onClick={regenerate}
         >
-          🔀 Reshuffle
+          <Shuffle className="size-3.5" aria-hidden="true" />
+          <span>Reshuffle</span>
         </Button>
         <Button
           size="sm"
-          className="flex-1 text-xs font-semibold"
+          className="flex-1 h-10 gap-1.5"
           disabled={isPending}
           onClick={handleSave}
         >
-          {isPending ? "Saving…" : "💾 Save Schedule"}
+          <Save className="size-3.5" aria-hidden="true" />
+          <span>{isPending ? "Saving..." : "Save Schedule"}</span>
         </Button>
       </div>
     </div>

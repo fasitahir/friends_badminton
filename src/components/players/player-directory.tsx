@@ -3,7 +3,7 @@
 import { useState } from "react";
 import NextLink from "next/link";
 import type { Player } from "@/lib/supabase/types";
-import { createPlayer, updatePlayer, deletePlayer } from "@/app/actions";
+import { createPlayer, updatePlayer, deletePlayer } from "@/app/actions/players";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -23,14 +23,22 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Flame, Search, Snowflake } from "lucide-react";
+import { Flame, Pencil, Plus, Search, Snowflake, Trash2, Users } from "lucide-react";
 import { EloTrend } from "@/components/dashboard/elo-trend";
 import { Sparkline } from "@/components/dashboard/sparkline";
-import { cn } from "@/lib/utils";
-import { getEloTier } from "@/lib/elo";
+import { EloBadge } from "@/components/ui/elo-badge";
 import { PlayerLeftIcon } from "@/components/players/player-left-icon";
+import { getAvatarColor } from "@/lib/player-stats";
+import { cn } from "@/lib/utils";
 
 interface EnrichedPlayer extends Player {
   winStreak: number;
@@ -42,7 +50,8 @@ interface EnrichedPlayer extends Player {
   sparkline: number[];
 }
 
-
+type FilterMode = "active" | "all" | "guests" | "departed";
+type SortMode = "elo" | "winrate" | "name";
 
 function PlayerForm({
   player,
@@ -50,7 +59,7 @@ function PlayerForm({
 }: {
   player?: Player;
   onClose: () => void;
-  }) {
+}) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [hasLeft, setHasLeft] = useState(player?.has_left ?? false);
@@ -75,59 +84,65 @@ function PlayerForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="name" className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Name</Label>
+    <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="player-name" className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
+          Name
+        </Label>
         <Input
-          id="name"
+          id="player-name"
           name="name"
           defaultValue={player?.name}
-          placeholder="ENTER PLAYER NAME"
+          placeholder="Enter player name"
           required
-          className="bg-transparent border border-border rounded-none focus:border-foreground focus:ring-0 text-sm font-mono uppercase h-10 px-3"
+          className="h-10"
         />
       </div>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="nickname" className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Nickname</Label>
+
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="player-nickname" className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
+          Nickname
+        </Label>
         <Input
-          id="nickname"
+          id="player-nickname"
           name="nickname"
           defaultValue={player?.nickname || ""}
-          placeholder="E.G. THE SMASHER (OPTIONAL)"
-          className="bg-transparent border border-border rounded-none focus:border-foreground focus:ring-0 text-sm font-mono uppercase h-10 px-3"
+          placeholder="e.g. The Smasher (optional)"
+          className="h-10"
         />
       </div>
-      <div className="flex items-center gap-2 mt-1">
+
+      <div className="flex items-center gap-2.5">
         <input
           type="checkbox"
           id="is_temporary"
           name="is_temporary"
           defaultChecked={player?.is_temporary}
-          className="rounded-none border-border bg-transparent text-foreground focus:ring-0 size-4"
+          className="size-4 accent-accent border-border"
         />
-        <Label htmlFor="is_temporary" className="font-mono text-xs uppercase text-muted-foreground cursor-pointer">
-          Temporary / Guest Player (Hide from Leaderboard)
+        <Label htmlFor="is_temporary" className="text-xs text-muted-foreground cursor-pointer">
+          Temporary / Guest player (excluded from main leaderboard)
         </Label>
       </div>
 
-      <div className="flex flex-col gap-2 pt-2 border-t border-border/50">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-col gap-2 pt-3 border-t border-border">
+        <div className="flex items-center gap-2.5">
           <input
             type="checkbox"
             id="has_left"
             name="has_left"
             checked={hasLeft}
             onChange={(e) => setHasLeft(e.target.checked)}
-            className="rounded-none border-border bg-transparent text-foreground focus:ring-0 size-4"
+            className="size-4 accent-accent border-border"
           />
-          <Label htmlFor="has_left" className="font-mono text-xs uppercase text-muted-foreground cursor-pointer flex items-center gap-1.5">
+          <Label htmlFor="has_left" className="text-xs text-muted-foreground cursor-pointer">
             Player has left / departed group
           </Label>
         </div>
         {hasLeft && (
           <div className="flex flex-col gap-1.5 pl-6 mt-1">
             <Label htmlFor="left_at" className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
-              Departure Date (Removed from this month & future leaderboards)
+              Departure Date
             </Label>
             <Input
               type="date"
@@ -135,253 +150,354 @@ function PlayerForm({
               name="left_at"
               defaultValue={player?.left_at || todayStr}
               required={hasLeft}
-              className="bg-transparent border border-border rounded-none focus:border-foreground focus:ring-0 text-sm font-mono uppercase h-9 px-3 max-w-xs"
+              className="h-9 max-w-xs font-mono text-sm"
             />
           </div>
         )}
       </div>
 
       {error && (
-        <p className="text-xs font-mono text-red-500 bg-red-950/20 border border-red-900/30 px-3 py-2 rounded-none uppercase">{error}</p>
+        <p
+          role="alert"
+          className="text-xs font-mono text-destructive bg-destructive/10 border border-destructive/30 px-3 py-2"
+          style={{ borderRadius: "var(--radius)" }}
+        >
+          {error}
+        </p>
       )}
-      <Button
-        type="submit"
-        disabled={loading}
-        className="mt-2 rounded-none border border-border bg-transparent hover:bg-muted text-foreground transition-colors font-mono text-xs uppercase h-10 cursor-pointer"
-      >
-        {loading ? "SAVING..." : player ? "UPDATE PLAYER" : "ADD PLAYER"}
+
+      <Button type="submit" disabled={loading} className="h-10 w-full">
+        {loading ? "Saving..." : player ? "Update Player" : "Add Player"}
       </Button>
     </form>
   );
 }
 
-export function PlayerDirectory({ players, isAdmin }: { players: EnrichedPlayer[], isAdmin?: boolean }) {
+export function PlayerDirectory({
+  players,
+  isAdmin,
+}: {
+  players: EnrichedPlayer[];
+  isAdmin?: boolean;
+}) {
   const [createOpen, setCreateOpen] = useState(false);
   const [editPlayer, setEditPlayer] = useState<Player | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [filterMode, setFilterMode] = useState<FilterMode>("active");
+  const [sortMode, setSortMode] = useState<SortMode>("elo");
 
-  // Sort players alphabetically by name
-  const sortedPlayers = [...players].sort((a, b) => a.name.localeCompare(b.name));
+  const counts = {
+    active: players.filter((p) => !p.has_left && !p.is_temporary).length,
+    all: players.length,
+    guests: players.filter((p) => p.is_temporary).length,
+    departed: players.filter((p) => p.has_left).length,
+  };
 
-  // Filter players based on search query
-  const filteredPlayers = sortedPlayers.filter(
-    (player) =>
-      player.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (player.nickname && player.nickname.toLowerCase().includes(searchQuery.toLowerCase()))
-  );
+  const filteredPlayers = players
+    .filter((p) => {
+      if (filterMode === "active") return !p.has_left && !p.is_temporary;
+      if (filterMode === "guests") return Boolean(p.is_temporary);
+      if (filterMode === "departed") return Boolean(p.has_left);
+      return true;
+    })
+    .filter((p) => {
+      const q = searchQuery.trim().toLowerCase();
+      if (!q) return true;
+      return (
+        p.name.toLowerCase().includes(q) ||
+        (p.nickname?.toLowerCase().includes(q) ?? false)
+      );
+    })
+    .sort((a, b) => {
+      if (sortMode === "elo") return (b.elo_rating ?? 0) - (a.elo_rating ?? 0) || a.name.localeCompare(b.name);
+      if (sortMode === "winrate") return b.winRate - a.winRate || b.totalSets - a.totalSets;
+      return a.name.localeCompare(b.name);
+    });
+
+  const filterOptions: { id: FilterMode; label: string; count: number }[] = [
+    { id: "active", label: "Active", count: counts.active },
+    { id: "all", label: "All", count: counts.all },
+    { id: "guests", label: "Guests", count: counts.guests },
+    { id: "departed", label: "Departed", count: counts.departed },
+  ];
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Search & Actions Panel */}
-      <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
-        <div className="relative w-full sm:max-w-xs">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-          <Input
-            type="text"
-            placeholder="SEARCH PLAYERS..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9 bg-transparent border border-border rounded-none focus:border-foreground focus:ring-0 text-sm font-mono uppercase h-9 w-full"
-          />
+      {/* Toolbar: Search, Filter Pills, Sort, Add Player */}
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col sm:flex-row gap-3 justify-between items-stretch sm:items-center">
+          <div className="relative w-full sm:max-w-xs">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" aria-hidden="true" />
+            <Input
+              type="text"
+              aria-label="Search players"
+              placeholder="Search players..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-9 h-10 bg-card"
+            />
+          </div>
+
+          <div className="flex items-center gap-2 justify-between sm:justify-end">
+            <Select value={sortMode} onValueChange={(v) => setSortMode((v as SortMode) ?? "elo")}>
+              <SelectTrigger
+                aria-label="Sort players"
+                className="h-10 w-40 bg-card font-mono text-xs uppercase"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="font-mono text-xs uppercase">
+                <SelectItem value="elo">Sort: Elo Rating</SelectItem>
+                <SelectItem value="winrate">Sort: Win Rate</SelectItem>
+                <SelectItem value="name">Sort: Name (A–Z)</SelectItem>
+              </SelectContent>
+            </Select>
+
+            {isAdmin && (
+              <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+                <DialogTrigger
+                  render={
+                    <Button className="h-10 px-4 gap-1.5">
+                      <Plus className="size-4" aria-hidden="true" />
+                      <span>Add Player</span>
+                    </Button>
+                  }
+                />
+                <DialogContent className="max-w-md border border-border bg-popover text-popover-foreground">
+                  <DialogHeader>
+                    <DialogTitle className="font-heading uppercase tracking-wider text-lg">
+                      Add New Player
+                    </DialogTitle>
+                  </DialogHeader>
+                  <PlayerForm onClose={() => setCreateOpen(false)} />
+                </DialogContent>
+              </Dialog>
+            )}
+          </div>
         </div>
 
-        {isAdmin && (
-          <div className="flex shrink-0 w-full sm:w-auto justify-end">
-            <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-              <DialogTrigger render={
-                <Button className="w-full sm:w-auto rounded-none border border-border bg-transparent hover:bg-muted text-foreground transition-colors font-mono text-xs uppercase h-9 px-4 cursor-pointer">
-                  + ADD PLAYER
-                </Button>
-              } />
-              <DialogContent className="rounded-none border border-border bg-background shadow-none max-w-md">
-                <DialogHeader>
-                  <DialogTitle className="font-heading uppercase tracking-widest text-lg">
-                    Add New Player
-                  </DialogTitle>
-                </DialogHeader>
-                <PlayerForm onClose={() => setCreateOpen(false)} />
-              </DialogContent>
-            </Dialog>
-          </div>
-        )}
+        {/* Filter chips */}
+        <div className="flex items-center gap-1.5 flex-wrap" role="tablist" aria-label="Filter players by status">
+          {filterOptions.map((opt) => {
+            const active = filterMode === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setFilterMode(opt.id)}
+                className={cn(
+                  "inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono uppercase tracking-wider border transition-[color,background-color,border-color] duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                  active
+                    ? "border-accent bg-accent text-accent-foreground"
+                    : "border-border bg-card text-muted-foreground hover:text-foreground hover:border-ring"
+                )}
+                style={{ borderRadius: "var(--radius)" }}
+              >
+                <span>{opt.label}</span>
+                <span className={cn("tabular-nums text-[10px]", active ? "opacity-90" : "opacity-75")}>
+                  {opt.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Edit Dialog */}
       <Dialog open={!!editPlayer} onOpenChange={(open) => !open && setEditPlayer(null)}>
-        <DialogContent className="rounded-none border border-border bg-background shadow-none max-w-md">
+        <DialogContent className="max-w-md border border-border bg-popover text-popover-foreground">
           <DialogHeader>
-            <DialogTitle className="font-heading uppercase tracking-widest text-lg">
+            <DialogTitle className="font-heading uppercase tracking-wider text-lg">
               Edit Player
             </DialogTitle>
           </DialogHeader>
           {editPlayer && (
-            <PlayerForm
-              player={editPlayer}
-              onClose={() => setEditPlayer(null)}
-            />
+            <PlayerForm player={editPlayer} onClose={() => setEditPlayer(null)} />
           )}
         </DialogContent>
       </Dialog>
 
       {/* Player Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {filteredPlayers.map((player) => {
-          const tier = getEloTier(player.elo_rating);
           const isOnFire = player.winStreak >= 3;
           const isCold = player.lossStreak >= 3 && player.totalSets > 0;
-          const isElite = player.elo_rating && player.elo_rating >= 700;
+          const isElite = (player.elo_rating ?? 0) >= 700;
+          const avatarColor = getAvatarColor(player.name);
 
           return (
             <div
               key={player.id}
               className={cn(
-                "flex flex-col justify-between border border-border p-4 bg-muted/5 hover:bg-muted/10 hover:border-foreground/30 transition-colors duration-180 gap-4 relative",
-                isElite ? "border-l-2 border-l-aviation-red" : "",
-                isOnFire ? "shadow-[0_0_10px_rgba(224,86,36,0.1)] animate-glow-fire" : "",
-                isCold ? "border-l-2 border-l-sky-400 shadow-[0_0_10px_rgba(14,165,233,0.15)] animate-glow-cold" : ""
+                "group relative flex flex-col justify-between border border-border bg-card surface-card p-5 gap-4",
+                "hover:border-accent transition-[border-color,background-color] duration-150 overflow-hidden",
+                isOnFire && "animate-glow-fire",
+                isCold && "animate-glow-cold"
               )}
+              style={{ borderRadius: "var(--radius)" }}
             >
-              {/* Card Top section */}
+              {isElite && !isOnFire && !isCold && (
+                <span className="absolute left-0 inset-y-0 w-0.5 bg-accent" aria-hidden="true" />
+              )}
+
               <div className="flex flex-col gap-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    {/* Initials Avatar */}
-                    <div className="size-10 bg-muted/20 border border-border/80 flex items-center justify-center font-heading font-bold text-lg text-foreground shrink-0 uppercase">
-                      {player.name.charAt(0)}
+                    <div
+                      className="size-10 shrink-0 flex items-center justify-center font-heading font-bold text-lg text-white select-none"
+                      style={{ backgroundColor: avatarColor, borderRadius: "var(--radius-sm)" }}
+                      aria-hidden="true"
+                    >
+                      {player.name.charAt(0).toUpperCase()}
                     </div>
-                    {/* Name & Nickname */}
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <NextLink
                           href={`/players/${player.id}`}
-                          className={cn(
-                            "font-heading hover:text-primary transition-colors text-base font-bold uppercase truncate",
-                            isElite ? "text-foreground" : "text-foreground/90"
-                          )}
+                          className="font-heading text-base font-bold tracking-tight text-foreground hover:text-accent transition-colors truncate"
                         >
                           {player.name}
                         </NextLink>
                         {player.has_left && (
                           <PlayerLeftIcon showText leftAt={player.left_at} size="sm" />
                         )}
-                        {isOnFire && (
-                          <span className="inline-flex items-center gap-0.5 text-aviation-red font-bold text-xs shrink-0">
-                            <Flame className="size-3.5 fill-aviation-red animate-pulse" />
-                            <span className="font-mono text-[10px]">{player.winStreak}</span>
-                          </span>
-                        )}
-                        {isCold && (
-                          <span className="inline-flex items-center gap-0.5 text-sky-400 font-bold text-xs shrink-0">
-                            <Snowflake className="size-3.5 fill-sky-400/20 animate-pulse" />
-                            <span className="font-mono text-[10px]">{player.lossStreak}</span>
-                          </span>
-                        )}
                       </div>
                       {player.nickname && (
-                        <p className="text-[10px] font-mono text-muted-foreground uppercase truncate mt-0.5">
+                        <p className="text-[11px] font-mono text-muted-foreground truncate mt-0.5">
                           &ldquo;{player.nickname}&rdquo;
                         </p>
                       )}
                     </div>
                   </div>
 
-                  {/* ELO Display */}
-                  <div className="text-right shrink-0 flex flex-col items-end">
-                    <span className="font-mono text-base font-bold text-foreground">
-                      {player.elo_rating || "—"}
+                  <div className="text-right shrink-0 flex flex-col items-end tabular-nums">
+                    <span className="font-mono text-lg font-bold text-foreground leading-none">
+                      {player.elo_rating ? Math.round(player.elo_rating) : "—"}
                     </span>
                     {player.elo_rating && <EloTrend elo={player.elo_rating} />}
                   </div>
                 </div>
 
-                {/* Status Badges */}
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className={cn("text-[9px] font-mono tracking-wider border px-1.5 py-0.5 rounded-none uppercase", tier.color, tier.bg)}>
-                    {tier.emoji} {tier.label}
-                  </span>
-                  {player.has_left && (
-                    <span className="text-[9px] font-mono text-destructive uppercase tracking-wider border border-destructive/40 bg-destructive/10 px-1.5 py-0.5 flex items-center gap-1">
-                      LEFT{player.left_at ? ` (${player.left_at})` : ""}
-                    </span>
-                  )}
-                  {player.is_temporary && (
-                    <span className="text-[9px] font-mono text-orange-400 uppercase tracking-wider border border-orange-400/30 bg-orange-500/5 px-1.5 py-0.5">
-                      GUEST
-                    </span>
-                  )}
+                {/* Single clean row of badges — no duplicate streak pills */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <EloBadge elo={player.elo_rating} size="xs" />
+
                   {isOnFire && (
-                    <span className="text-[9px] font-mono text-aviation-red uppercase tracking-wider border border-aviation-red/20 bg-aviation-red/5 px-1.5 py-0.5">
-                      On Fire
+                    <span
+                      className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 border"
+                      style={{
+                        color: "var(--accent)",
+                        borderColor: "color-mix(in oklch, var(--accent) 35%, transparent)",
+                        backgroundColor: "color-mix(in oklch, var(--accent) 10%, transparent)",
+                        borderRadius: "var(--radius-sm)",
+                      }}
+                    >
+                      <Flame className="size-2.5" aria-hidden="true" />
+                      <span>{player.winStreak}W Streak</span>
                     </span>
                   )}
+
                   {isCold && (
-                    <span className="text-[9px] font-mono text-sky-400 uppercase tracking-wider border border-sky-400/30 bg-sky-500/5 px-1.5 py-0.5 animate-pulse">
-                      Needs a Win
+                    <span
+                      className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 border"
+                      style={{
+                        color: "var(--cold-stripe)",
+                        borderColor: "color-mix(in oklch, var(--cold-stripe) 35%, transparent)",
+                        backgroundColor: "color-mix(in oklch, var(--cold-stripe) 10%, transparent)",
+                        borderRadius: "var(--radius-sm)",
+                      }}
+                    >
+                      <Snowflake className="size-2.5" aria-hidden="true" />
+                      <span>{player.lossStreak}L Slump</span>
+                    </span>
+                  )}
+
+                  {player.is_temporary && (
+                    <span
+                      className="text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 border"
+                      style={{
+                        color: "var(--color-temp)",
+                        borderColor: "color-mix(in oklch, var(--color-temp) 35%, transparent)",
+                        backgroundColor: "color-mix(in oklch, var(--color-temp) 10%, transparent)",
+                        borderRadius: "var(--radius-sm)",
+                      }}
+                    >
+                      Guest
                     </span>
                   )}
                 </div>
               </div>
 
-              {/* Stats Section */}
-              <div className="grid grid-cols-2 gap-4 border-t border-b border-border/50 py-3 font-mono text-xs">
+              {/* Stats row */}
+              <div className="grid grid-cols-2 gap-4 border-y border-border/70 py-3 font-mono text-xs">
                 <div className="flex flex-col">
-                  <span className="text-[9px] text-muted-foreground uppercase tracking-widest">Sets Record</span>
-                  <span className="text-foreground font-semibold mt-0.5 uppercase tabular-nums">
-                    {player.totalSets} Sets ({player.setsWon}W / {player.setsLost}L)
+                  <span className="text-[10px] text-muted-foreground uppercase tracking-widest">
+                    Sets Record
+                  </span>
+                  <span className="text-foreground font-semibold mt-0.5 tabular-nums">
+                    {player.totalSets} ({player.setsWon}W / {player.setsLost}L)
                   </span>
                 </div>
                 <div className="flex flex-col">
-                  <span className="text-[9px] text-muted-foreground uppercase tracking-widest">Win Rate</span>
+                  <span className="text-[10px] text-muted-foreground uppercase tracking-widest">
+                    Win Rate
+                  </span>
                   <span className="text-foreground font-semibold mt-0.5 tabular-nums">
                     {player.winRate.toFixed(1)}%
                   </span>
                 </div>
               </div>
 
-              {/* Sparkline & Action panel */}
-              <div className="flex items-center justify-between gap-4">
+              {/* Sparkline & Admin Controls */}
+              <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
-                  <span className="text-[9px] font-mono text-muted-foreground uppercase tracking-widest">Trend</span>
-                  <Sparkline data={player.sparkline} />
+                  <span className="text-[10px] font-mono text-muted-foreground uppercase tracking-widest">
+                    Trend
+                  </span>
+                  <Sparkline data={player.sparkline} label={`${player.name} Elo trend`} />
                 </div>
 
-                {/* Admin Actions */}
                 {isAdmin && (
                   <div className="flex items-center gap-1.5 shrink-0">
                     <Button
-                      variant="ghost"
+                      variant="outline"
                       size="sm"
                       onClick={() => setEditPlayer(player)}
-                      className="h-7 w-12 rounded-none border border-border bg-transparent hover:bg-muted text-foreground transition-colors font-mono text-[9px] uppercase cursor-pointer"
+                      aria-label={`Edit ${player.name}`}
+                      className="h-9 px-2.5 gap-1 font-mono text-[11px] uppercase"
                     >
-                      EDIT
+                      <Pencil className="size-3.5" aria-hidden="true" />
+                      <span>Edit</span>
                     </Button>
                     <AlertDialog>
-                      <AlertDialogTrigger render={
+                      <AlertDialogTrigger
+                        render={
                           <Button
-                            variant="ghost"
+                            variant="destructive"
                             size="sm"
-                            className="h-7 w-12 rounded-none border border-destructive bg-transparent text-destructive hover:bg-destructive hover:text-destructive-foreground transition-colors font-mono text-[9px] uppercase cursor-pointer"
+                            aria-label={`Delete ${player.name}`}
+                            className="h-9 px-2.5"
                           >
-                          DEL
-                        </Button>
-                      } />
-                      <AlertDialogContent className="rounded-none border border-border bg-background shadow-none max-w-md">
+                            <Trash2 className="size-3.5" aria-hidden="true" />
+                          </Button>
+                        }
+                      />
+                      <AlertDialogContent className="max-w-md border border-border bg-popover text-popover-foreground">
                         <AlertDialogHeader>
-                          <AlertDialogTitle className="font-heading uppercase tracking-widest text-lg">
+                          <AlertDialogTitle className="font-heading text-lg">
                             Delete {player.name}?
                           </AlertDialogTitle>
-                          <AlertDialogDescription className="font-mono text-xs uppercase text-muted-foreground mt-2 leading-relaxed">
-                            This will permanently delete this player and all their match history. This action cannot be undone.
+                          <AlertDialogDescription>
+                            This will permanently delete this player and their associated records. This cannot be undone.
                           </AlertDialogDescription>
                         </AlertDialogHeader>
-                        <AlertDialogFooter className="mt-4 gap-2">
-                          <AlertDialogCancel className="rounded-none border border-border bg-transparent hover:bg-muted text-foreground transition-colors font-mono text-xs uppercase cursor-pointer">
-                            Cancel
-                          </AlertDialogCancel>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Cancel</AlertDialogCancel>
                           <AlertDialogAction
                             onClick={() => deletePlayer(player.id)}
-                            className="rounded-none bg-destructive border border-destructive text-destructive-foreground hover:bg-destructive/90 transition-colors font-mono text-xs uppercase cursor-pointer"
+                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                           >
                             Delete Player
                           </AlertDialogAction>
@@ -396,10 +512,13 @@ export function PlayerDirectory({ players, isAdmin }: { players: EnrichedPlayer[
         })}
 
         {filteredPlayers.length === 0 && (
-          <div className="col-span-full py-16 text-center border border-dashed border-border">
-            <span className="text-5xl">🏸</span>
-            <p className="text-muted-foreground mt-4 font-mono text-sm uppercase tracking-wider">
-              {searchQuery ? "No players match your search." : "No players registered."}
+          <div
+            className="col-span-full py-16 text-center border border-dashed border-border bg-card/50 flex flex-col items-center gap-3"
+            style={{ borderRadius: "var(--radius)" }}
+          >
+            <Users className="size-8 text-muted-foreground" strokeWidth={1.5} aria-hidden="true" />
+            <p className="text-muted-foreground font-mono text-xs uppercase tracking-wider">
+              {searchQuery ? "No players match your search." : "No players in this view."}
             </p>
           </div>
         )}

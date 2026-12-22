@@ -1,33 +1,24 @@
 import "server-only";
 
+import { cache } from "react";
 import { cookies } from "next/headers";
-import { SignJWT, jwtVerify } from "jose";
-import { Admin } from "./supabase/types";
+import { createAdminClient } from "./supabase/admin";
+import {
+  getSecretKey,
+  SESSION_TTL_SECONDS,
+  signWebAdminToken,
+  verifyWebAdminToken,
+  type AdminSession,
+} from "./auth-token";
 
-export type AdminSession = Pick<Admin, "id" | "username" | "role">;
+export { getSecretKey, type AdminSession };
 
 const COOKIE_NAME = "admin_session";
 const LEGACY_COOKIE_NAME = "admin_auth";
-const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
-
-export function getSecretKey(): Uint8Array {
-  const secret = process.env.ADMIN_SESSION_SECRET;
-  if (!secret || secret.length < 32) {
-    throw new Error(
-      "ADMIN_SESSION_SECRET must be set to a random string of at least 32 characters"
-    );
-  }
-  return new TextEncoder().encode(secret);
-}
 
 /** Issue a signed session cookie for a verified admin. */
 export async function createAdminSession(admin: AdminSession): Promise<void> {
-  const token = await new SignJWT({ username: admin.username, role: admin.role })
-    .setProtectedHeader({ alg: "HS256" })
-    .setSubject(admin.id)
-    .setIssuedAt()
-    .setExpirationTime(`${SESSION_TTL_SECONDS}s`)
-    .sign(getSecretKey());
+  const token = await signWebAdminToken(admin);
 
   const cookieStore = await cookies();
   cookieStore.set(COOKIE_NAME, token, {
@@ -48,38 +39,52 @@ export async function deleteAdminSession(): Promise<void> {
 }
 
 /**
- * Returns the signed-in admin, or null. Only a cookie whose signature and
- * expiry verify against ADMIN_SESSION_SECRET is accepted.
+ * Returns the signed-in admin, or null.
+ *
+ * Verifies:
+ *  1. HS256 signature, expiry, and strict `aud: "shuttle-web"` claim.
+ *  2. Live admin existence and current role in the `admins` table so deleted
+ *     or demoted admins take effect immediately rather than waiting 30 days.
+ *
+ * Wrapped in React `cache()` so repeated checks within a single render hit
+ * cookies() and Postgres at most once.
  */
-export async function getAdmin(): Promise<AdminSession | null> {
+export const getAdmin = cache(async (): Promise<AdminSession | null> => {
   const cookieStore = await cookies();
   const token = cookieStore.get(COOKIE_NAME)?.value;
   if (!token) return null;
 
+  const claims = await verifyWebAdminToken(token);
+  if (!claims) return null;
+
   try {
-    const { payload } = await jwtVerify(token, getSecretKey(), {
-      algorithms: ["HS256"],
-    });
-    const role = payload.role;
-    if (
-      typeof payload.sub !== "string" ||
-      typeof payload.username !== "string" ||
-      (role !== "admin" && role !== "superadmin")
-    ) {
-      return null;
-    }
-    return { id: payload.sub, username: payload.username, role };
-  } catch {
+    const supabase = createAdminClient();
+    const { data: liveAdmin, error } = await supabase
+      .from("admins")
+      .select("id, username, role")
+      .eq("id", claims.id)
+      .maybeSingle();
+
+    if (error || !liveAdmin) return null;
+    if (liveAdmin.role !== "admin" && liveAdmin.role !== "superadmin") return null;
+
+    return {
+      id: liveAdmin.id,
+      username: liveAdmin.username,
+      role: liveAdmin.role,
+    };
+  } catch (err) {
+    console.error("[auth.getAdmin] Failed to verify admin in database:", err);
     return null;
   }
-}
+});
 
-export async function getIsAdmin() {
+export async function getIsAdmin(): Promise<boolean> {
   const admin = await getAdmin();
   return !!admin;
 }
 
-export async function getIsSuperAdmin() {
+export async function getIsSuperAdmin(): Promise<boolean> {
   const admin = await getAdmin();
   return admin?.role === "superadmin";
 }

@@ -177,12 +177,7 @@ export function generateRoundRobinSchedule(
       round.push({ p1: circle[i], p2: circle[n - 1 - i] });
     }
 
-    // Rotate all except first (standard Berger rotation)
-    const newCircle = [circle[0]];
-    for (let i = 1; i < n; i++) {
-      newCircle[i] = circle[(i + n - 2) % (n - 1) === 0 ? n - 1 : ((i - 1 + n - 2) % (n - 1)) + 1];
-    }
-    // Simpler correct rotation: keep [0] fixed, rotate [1..n-1]
+    // Standard Berger rotation: keep [0] fixed, rotate [1..n-1]
     const tail = circle.slice(1);
     tail.unshift(tail.pop()!);
     circle = [circle[0], ...tail];

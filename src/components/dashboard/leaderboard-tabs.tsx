@@ -1,6 +1,6 @@
 "use client";
 
-import { Flame, Trophy } from "lucide-react";
+import { TrendingUp, Trophy } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LiveLeaderboard } from "@/components/dashboard/live-leaderboard";
 import { MonthlyLeaderboard } from "@/components/dashboard/monthly-leaderboard";
@@ -25,21 +25,14 @@ export function LeaderboardTabs({
   return (
     <Tabs defaultValue="winrate" className="w-full">
       <div className="flex items-center justify-between mb-4">
-        <TabsList className="gap-1 p-1">
-          <TabsTrigger value="winrate" className="flex items-center gap-1.5">
-            <Flame className="size-3.5" strokeWidth={1.5} />
-            Hot Streaks
+        <TabsList className="gap-1 p-1 h-auto">
+          <TabsTrigger value="winrate" className="flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm">
+            <TrendingUp className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>Monthly Win Rate</span>
           </TabsTrigger>
-          <TabsTrigger
-            value="elo"
-            className="flex items-center gap-1.5 border transition-colors duration-150"
-            style={{
-              borderColor: "color-mix(in oklch, var(--color-elo) 40%, transparent)",
-              color: "var(--color-elo)",
-            }}
-          >
-            <Trophy className="size-3.5" strokeWidth={1.5} />
-            Power Ranking
+          <TabsTrigger value="elo" className="flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm">
+            <Trophy className="size-3.5 shrink-0" strokeWidth={1.75} style={{ color: "var(--color-elo)" }} aria-hidden="true" />
+            <span>Elo Power Ranking</span>
           </TabsTrigger>
         </TabsList>
       </div>

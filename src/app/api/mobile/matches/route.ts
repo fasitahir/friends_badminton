@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getMobileAdmin } from "@/lib/mobile-auth";
 import { json, preflight, readJson, revalidateAfterMatch, unauthorized } from "@/lib/mobile-api";
 import { buildGames, checkPlayers, checkSets, matchFields, type SetIn } from "@/lib/mobile-match";
+import { sanitizeDbError } from "@/lib/errors";
 
 export const dynamic = "force-dynamic";
 
@@ -106,7 +107,7 @@ export async function POST(request: Request) {
   try {
     games = await buildGames(supabase, m.session_id, m.sets);
   } catch (err) {
-    return json(request, { error: err instanceof Error ? err.message : "Could not prepare the sets" }, 500);
+    return json(request, { error: sanitizeDbError(err, "Could not prepare the sets.", "mobile.matches.buildGames") }, 500);
   }
 
   const { data, error } = await supabase.rpc("record_match_once", {
@@ -118,7 +119,9 @@ export async function POST(request: Request) {
     p_is_ranked: m.is_ranked,
     p_created_by: admin.id,
   });
-  if (error) return json(request, { error: error.message }, 500);
+  if (error) {
+    return json(request, { error: sanitizeDbError(error, "Could not save the match.", "mobile.matches.POST") }, 500);
+  }
 
   const row = (Array.isArray(data) ? data[0] : data) as { saved_match_id: string; already_saved: boolean } | null;
   if (!row) return json(request, { error: "The match was not saved." }, 500);

@@ -13,11 +13,10 @@ export interface Palette {
   id: PaletteId;
   label: string;
   subtitle: string;
-  /** OKLCH accent colour for the preview swatch */
-  swatchAccent: string;
-  /** OKLCH paper colour for the preview swatch */
-  swatchPaper: string;
-  /** Short descriptor shown in tooltip */
+  swatchAccentLight: string;
+  swatchAccentDark: string;
+  swatchPaperLight: string;
+  swatchPaperDark: string;
   description: string;
 }
 
@@ -25,26 +24,32 @@ export const PALETTES: Palette[] = [
   {
     id: "telemetry",
     label: "Telemetry",
-    subtitle: "Dark cockpit",
-    swatchAccent: "oklch(56% 0.22 27)",
-    swatchPaper: "oklch(11% 0.008 27)",
-    description: "Dark sports telemetry — aviation red on near-black",
+    subtitle: "Cockpit",
+    swatchAccentLight: "oklch(48% 0.22 27)",
+    swatchAccentDark: "oklch(56% 0.22 27)",
+    swatchPaperLight: "oklch(96% 0.006 60)",
+    swatchPaperDark: "oklch(11% 0.008 27)",
+    description: "Sports telemetry — aviation red accent, 0px crisp borders",
   },
   {
     id: "glass",
     label: "Court Glass",
     subtitle: "Teal court",
-    swatchAccent: "oklch(48% 0.20 185)",
-    swatchPaper: "oklch(97% 0.008 185)",
-    description: "Glassmorphism court aesthetic — cool teal on frosted white",
+    swatchAccentLight: "oklch(46% 0.16 186)",
+    swatchAccentDark: "oklch(64% 0.17 185)",
+    swatchPaperLight: "oklch(95% 0.014 190)",
+    swatchPaperDark: "oklch(14% 0.020 202)",
+    description: "Frosted translucent court surfaces — cool teal accent, 10px radii",
   },
   {
     id: "journal",
-    label: "Field Journal",
+    label: "Journal",
     subtitle: "Parchment",
-    swatchAccent: "oklch(52% 0.17 72)",
-    swatchPaper: "oklch(96% 0.018 72)",
-    description: "Editorial field-notes — amber ink on warm parchment",
+    swatchAccentLight: "oklch(48% 0.16 68)",
+    swatchAccentDark: "oklch(68% 0.17 72)",
+    swatchPaperLight: "oklch(94.5% 0.020 74)",
+    swatchPaperDark: "oklch(13.5% 0.014 55)",
+    description: "Editorial field-notes — Lora serif headings, amber ink, 3px radii",
   },
 ];
 

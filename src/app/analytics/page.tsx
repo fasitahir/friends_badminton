@@ -3,7 +3,7 @@ import type { Player, MatchWithDetails } from "@/lib/supabase/types";
 import { AnalyticsDashboard } from "@/components/analytics/analytics-dashboard";
 
 export const metadata = {
-  title: "Analytics — Shuttle Stats",
+  title: "Analytics",
   description: "Deep analytics for your badminton group",
 };
 

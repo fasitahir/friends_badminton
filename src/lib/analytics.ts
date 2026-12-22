@@ -168,18 +168,24 @@ export function computeAllPairStats(
     const p1Key = getPairKey(set.pair1.player1_id, set.pair1.player2_id);
     const p2Key = getPairKey(set.pair2.player1_id, set.pair2.player2_id);
     
+    const p1a = playerMap.get(set.pair1.player1_id);
+    const p1b = playerMap.get(set.pair1.player2_id);
+    const p2a = playerMap.get(set.pair2.player1_id);
+    const p2b = playerMap.get(set.pair2.player2_id);
+    if (!p1a || !p1b || !p2a || !p2b) continue;
+
     if (!pairMap.has(p1Key)) {
       pairMap.set(p1Key, {
-        player1: playerMap.get(set.pair1.player1_id)!,
-        player2: playerMap.get(set.pair1.player2_id)!,
+        player1: p1a,
+        player2: p1b,
         wins: 0,
         losses: 0,
       });
     }
     if (!pairMap.has(p2Key)) {
       pairMap.set(p2Key, {
-        player1: playerMap.get(set.pair2.player1_id)!,
-        player2: playerMap.get(set.pair2.player2_id)!,
+        player1: p2a,
+        player2: p2b,
         wins: 0,
         losses: 0,
       });
@@ -323,7 +329,7 @@ export function computeToughestOpponents(
       const oppPair = isPair1 ? set.pair2 : set.pair1;
       const won = set.winning_pair_id === myPair.id;
 
-      for (const oppId of [oppPair.player1_id, oppPair.player2_id]) {
+      for (const oppId of [oppPair.player1_id, oppPair.player2_id].filter((id): id is string => Boolean(id))) {
         if (!opponentMap.has(oppId)) opponentMap.set(oppId, { wins: 0, losses: 0 });
         if (won) {
           opponentMap.get(oppId)!.wins += weight;
@@ -353,8 +359,8 @@ export function computeToughestOpponents(
 
 function pairLabel(pair: PairWithPlayers): string {
   const n1 = pair.player1?.name || "?";
-  const n2 = pair.player2?.name || "?";
-  return `${n1} & ${n2}`;
+  if (!pair.player2) return n1;
+  return `${n1} & ${pair.player2.name}`;
 }
 
 function playerLabel(p: Player): string {
@@ -415,19 +421,23 @@ export function computeRecords(
       const allIds = [
         p1.player1_id, p1.player2_id,
         p2.player1_id, p2.player2_id,
-      ].filter(Boolean) as string[];
+      ].filter((id): id is string => Boolean(id));
 
       const allReal = allIds.every((id) => realPlayerIds.has(id));
 
       // Per-player stats (include if at least one real player in each side)
-      const p1HasReal = realPlayerIds.has(p1.player1_id) || realPlayerIds.has(p1.player2_id);
-      const p2HasReal = realPlayerIds.has(p2.player1_id) || realPlayerIds.has(p2.player2_id);
+      const p1HasReal =
+        realPlayerIds.has(p1.player1_id) ||
+        (p1.player2_id !== null && realPlayerIds.has(p1.player2_id));
+      const p2HasReal =
+        realPlayerIds.has(p2.player1_id) ||
+        (p2.player2_id !== null && realPlayerIds.has(p2.player2_id));
 
       if (p1HasReal && p2HasReal) {
         const pair1Won = game.winning_pair_id === p1.id;
 
         for (const [pair, pairWon] of [[p1, pair1Won], [p2, !pair1Won]] as [PairWithPlayers, boolean][]) {
-          for (const pid of [pair.player1_id, pair.player2_id]) {
+          for (const pid of [pair.player1_id, pair.player2_id].filter((id): id is string => Boolean(id))) {
             if (!realPlayerIds.has(pid)) continue;
             playerSetsPlayed.set(pid, (playerSetsPlayed.get(pid) ?? 0) + 1);
             if (pairWon) {

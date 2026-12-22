@@ -8,7 +8,8 @@ import {
 } from "@/lib/data";
 import Link from "next/link";
 import { computeMonthlyEntries, currentMonthKey } from "@/lib/monthly";
-import type { AllTimeStat, EnrichedPlayer, MatchWithGames, Player } from "@/lib/supabase/types";
+import { buildAllTimeStats, enrichPlayersWithStats } from "@/lib/player-stats";
+import type { MatchWithGames, Player } from "@/lib/supabase/types";
 import { LeaderboardTabs } from "@/components/dashboard/leaderboard-tabs";
 
 // ISR: serve from cache, revalidate in background every 60 s
@@ -30,108 +31,20 @@ export default async function DashboardPage() {
   ]);
 
   const matches = (matchesData || []) as MatchWithGames[];
+  const enrichedPlayers = enrichPlayersWithStats((players ?? []) as Player[], matches);
+  const allTimeStats = buildAllTimeStats(enrichedPlayers);
 
-  // Compute streaks and historical Elo (sparkline) for each player
-  const enrichedPlayers: EnrichedPlayer[] = ((players ?? []) as Player[]).map((player) => {
-    let wStreak = 0;
-    let lStreak = 0;
-    let streakActive = true;
-    const sparkline = [player.elo_rating];
-    let currentElo = player.elo_rating;
-    let totalSets = 0;
-
-    for (const m of matches) {
-      for (const g of m.games || []) {
-        const inP1 = g.pair1?.player1_id === player.id || g.pair1?.player2_id === player.id;
-        const inP2 = g.pair2?.player1_id === player.id || g.pair2?.player2_id === player.id;
-        if (inP1 || inP2) {
-          totalSets++;
-          const wonSet = g.winning_pair_id === (inP1 ? g.pair1_id : g.pair2_id);
-
-          if (streakActive) {
-            if (wonSet) {
-              if (lStreak > 0) streakActive = false;
-              else wStreak++;
-            } else {
-              if (wStreak > 0) streakActive = false;
-              else lStreak++;
-            }
-          }
-
-          if (sparkline.length < 10) {
-            const eloChange = inP1 ? g.pair1_elo_change : g.pair2_elo_change;
-            if (eloChange != null) {
-              currentElo = currentElo - eloChange;
-              sparkline.unshift(currentElo);
-            } else {
-              currentElo = currentElo - (wonSet ? 15 : -15);
-              sparkline.unshift(currentElo);
-            }
-          }
-        }
-      }
-    }
-
-    return {
-      ...player,
-      winStreak: wStreak,
-      lossStreak: lStreak,
-      totalSets,
-      sparkline,
-    };
-  });
-
-  // 1. Calculate all-time player stats for comparison total badge
-  const allTimeStats = enrichedPlayers
-    .filter((player) => !player.is_temporary)
-    .map((player): AllTimeStat => {
-      let played = 0;
-      let won = 0;
-      for (const m of matches) {
-        for (const g of m.games || []) {
-          const inP1 =
-            g.pair1?.player1_id === player.id ||
-            g.pair1?.player2_id === player.id;
-          const inP2 =
-            g.pair2?.player1_id === player.id ||
-            g.pair2?.player2_id === player.id;
-          if (inP1 || inP2) {
-            played++;
-            const wonSet =
-              g.winning_pair_id === (inP1 ? g.pair1_id : g.pair2_id);
-            if (wonSet) won++;
-          }
-        }
-      }
-      return {
-        id: player.id,
-        name: player.name,
-        played,
-        won,
-        winRate: played > 0 ? (won / played) * 100 : 0,
-        winStreak: player.winStreak,
-        lossStreak: player.lossStreak,
-        totalSets: player.totalSets,
-        elo: player.elo_rating,
-        has_left: player.has_left,
-        left_at: player.left_at,
-      };
-    })
-    .sort((a, b) => b.winRate - a.winRate || b.won - a.won);
-
-  // 2. Determine current month
   const currentMonth = currentMonthKey();
   const initialEntries = computeMonthlyEntries(enrichedPlayers, matches, currentMonth);
-
-  // 4. Combine months for dropdown (ensure currentMonth is at top and unique)
   const availableMonths = Array.from(new Set([currentMonth, ...savedMonths]));
 
-  const eligibleMonthlyPlayers = initialEntries.filter(p => p.sets_played >= 5);
-  const topWinRateEntry = eligibleMonthlyPlayers.length > 0
-    ? eligibleMonthlyPlayers[0]
-    : initialEntries.length > 0
-      ? initialEntries[0]
-      : null;
+  const eligibleMonthlyPlayers = initialEntries.filter((p) => p.sets_played >= 5);
+  const topWinRateEntry =
+    eligibleMonthlyPlayers.length > 0
+      ? eligibleMonthlyPlayers[0]
+      : initialEntries.length > 0
+        ? initialEntries[0]
+        : null;
 
   // Final Boss: active players only (exclude departed players)
   const topEloPlayer = [...allTimeStats]
@@ -139,16 +52,12 @@ export default async function DashboardPage() {
     .sort((a, b) => (b.elo || 0) - (a.elo || 0))[0];
 
   const statCards = [
-    // {
-    //   label: "Total Players",
-    //   value: playerCount ?? 0,
-    // },
     {
       label: "Sessions",
       value: sessionCount ?? 0,
     },
     {
-      label: "Sets Recorded",
+      label: "Matches Logged",
       value: matchCount ?? 0,
     },
     {
@@ -168,7 +77,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="flex flex-col gap-8">
-      {/* Header Panel (Bridged to Stats) */}
+      {/* Header Panel */}
       <div className="flex flex-col">
         <h1 className="text-3xl sm:text-4xl font-heading tracking-tight uppercase mb-1">
           Badminton Log
@@ -182,13 +91,18 @@ export default async function DashboardPage() {
       </div>
 
       {!isConfigured && (
-        <div className="border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-amber-600 dark:text-amber-400 font-bold uppercase text-xs tracking-wider">
-              [ Setup Notice ]
+        <div
+          className="border border-border bg-secondary px-4 py-3 text-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
+          style={{ borderRadius: "var(--radius)" }}
+        >
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="font-mono text-accent font-bold uppercase text-xs tracking-wider">
+              Setup Notice
             </span>
-            <span className="text-foreground/80 text-xs font-mono">
-              Supabase is not configured. Add your credentials to <code className="text-foreground bg-muted px-1.5 py-0.5 font-mono rounded">.env.local</code> to connect your live data.
+            <span className="text-foreground/85 text-xs font-mono">
+              Supabase is not configured. Add credentials to{" "}
+              <code className="text-foreground bg-muted px-1.5 py-0.5 font-mono">.env.local</code>{" "}
+              to load live data.
             </span>
           </div>
           <span className="text-[10px] font-mono text-muted-foreground uppercase tracking-wider whitespace-nowrap">
@@ -197,14 +111,16 @@ export default async function DashboardPage() {
         </div>
       )}
 
-      {/* Stat Blocks (Instrument Cluster) — C2 fix: grid kills 320px overflow */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 border-y border-border bg-muted/5">
+      {/* Stat Blocks (Instrument Cluster) */}
+      <div
+        className="grid grid-cols-2 sm:grid-cols-4 border border-border bg-card surface-card overflow-hidden"
+        style={{ borderRadius: "var(--radius)" }}
+      >
         {statCards.map((stat) => (
           <div
             key={stat.label}
-            className="flex flex-col px-4 py-6 sm:px-8 border-r border-border last:border-r-0 [&:nth-child(2)]:border-r-0 sm:[&:nth-child(2)]:border-r"
+            className="flex flex-col px-4 py-5 sm:px-7 sm:py-6 border-r border-b sm:border-b-0 border-border last:border-r-0 [&:nth-child(2)]:border-r-0 sm:[&:nth-child(2)]:border-r [&:nth-child(3)]:border-b-0 [&:nth-child(4)]:border-b-0"
           >
-            {/* m2 fix: --color-elo token replaces raw yellow-* */}
             <span
               className="text-[10px] font-mono uppercase tracking-[0.2em] mb-2 text-muted-foreground"
               style={stat.highlight ? { color: "var(--color-elo)" } : undefined}
@@ -212,22 +128,14 @@ export default async function DashboardPage() {
               {stat.label}
             </span>
             <div
-              className="font-mono text-3xl sm:text-4xl text-foreground"
-              style={
-                stat.highlight
-                  ? {
-                      color: "var(--color-elo)",
-                      /* m1 fix: glow uses named token, no raw rgba */
-                      filter: "drop-shadow(0 0 8px var(--color-elo-glow))",
-                    }
-                  : undefined
-              }
+              className="font-mono text-3xl sm:text-4xl text-foreground tabular-nums"
+              style={stat.highlight ? { color: "var(--color-elo)" } : undefined}
             >
               {stat.value}
             </div>
             {stat.subValue && (
               <div
-                className="text-xs font-mono uppercase mt-1 text-muted-foreground"
+                className="text-xs font-mono uppercase mt-1 text-muted-foreground truncate"
                 style={stat.highlight ? { color: "var(--color-elo)" } : undefined}
               >
                 {stat.subValue}
@@ -237,10 +145,10 @@ export default async function DashboardPage() {
         ))}
       </div>
 
-      {/* M5 fix: md breakpoint added — tablet no longer stacks both columns full-width */}
+      {/* Main Split: Leaderboards + Recent Log */}
       <div className="grid grid-cols-1 md:grid-cols-5 lg:grid-cols-12 gap-8">
         <div className="md:col-span-3 lg:col-span-8">
-          <LeaderboardTabs 
+          <LeaderboardTabs
             players={enrichedPlayers.filter((p) => !p.is_temporary && !p.has_left)}
             availableMonths={availableMonths}
             initialMonth={currentMonth}
@@ -249,14 +157,19 @@ export default async function DashboardPage() {
           />
         </div>
 
-        {/* Recent Sessions */}
         <div className="md:col-span-2 lg:col-span-4 flex flex-col">
-          <div className="pb-4 mb-2 border-b border-border">
+          <div className="pb-4 mb-2 border-b border-border flex items-center justify-between">
             <h2 className="text-sm font-mono uppercase tracking-[0.2em] text-foreground font-semibold">
               Recent Log
             </h2>
+            <Link
+              href="/sessions"
+              className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors"
+            >
+              All →
+            </Link>
           </div>
-          
+
           <div className="flex flex-col">
             {recentSessions?.map((session) => {
               const formattedDate = new Date(session.date).toLocaleDateString("en-US", {
@@ -268,12 +181,13 @@ export default async function DashboardPage() {
                 <Link
                   key={session.id}
                   href={`/sessions/${session.id}`}
-                  className="flex flex-row items-center justify-between py-4 border-b border-border group hover:bg-muted/30 transition-colors"
+                  className="flex flex-row items-center justify-between py-3.5 px-2 -mx-2 border-b border-border group hover:bg-muted/40 transition-colors"
+                  style={{ borderRadius: "var(--radius-sm)" }}
                 >
-                  <span className="text-sm font-medium group-hover:text-foreground/80">
+                  <span className="text-sm font-medium text-foreground group-hover:text-accent transition-colors truncate pr-3">
                     {session.name}
                   </span>
-                  <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                  <span className="font-mono text-xs text-muted-foreground tabular-nums shrink-0">
                     {formattedDate}
                   </span>
                 </Link>
@@ -281,7 +195,7 @@ export default async function DashboardPage() {
             })}
             {(!recentSessions || recentSessions.length === 0) && (
               <div className="py-8 text-xs font-mono text-muted-foreground uppercase">
-                [ No Data ]
+                No sessions recorded yet
               </div>
             )}
           </div>

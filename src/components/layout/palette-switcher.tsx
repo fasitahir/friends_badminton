@@ -5,79 +5,70 @@ import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { cn } from "@/lib/utils";
 import { usePalette } from "./palette-context";
-import { PALETTES, PaletteId } from "@/lib/palette";
-
-/* ─── Palette Switcher ────────────────────────────────────────────────────── */
+import { PALETTES, type PaletteId } from "@/lib/palette";
 
 /**
- * PaletteSwitcher — compact 3-swatch strip + light/dark toggle.
+ * PaletteSwitcher — 3-palette swatch strip + light/dark mode toggle.
  *
- * Renders as two rows:
- *   Row 1: three labelled palette swatches (Telemetry · Court Glass · Field Journal)
- *   Row 2: light / dark toggle (system aware via next-themes)
- *
- * Used in the desktop sidebar footer and the mobile "Theme" nav slot.
- * `compact` prop collapses labels for the mobile slot.
+ * Uses `resolvedTheme` so toggling from `system` works on the first click,
+ * and `useId()` so multiple mounted instances never duplicate DOM IDs.
  */
-export function PaletteSwitcher({ compact = false }: { compact?: boolean }) {
+export function PaletteSwitcher({ className }: { className?: string }) {
   const { palette, setPalette } = usePalette();
-  const { theme, setTheme } = useTheme();
-  // false during SSR and hydration, true afterwards — without a setState-in-effect.
+  const { resolvedTheme, setTheme } = useTheme();
+  const idPrefix = React.useId();
+
   const mounted = React.useSyncExternalStore(
     () => () => {},
     () => true,
     () => false
   );
 
-  const isDark = mounted ? theme === "dark" : false;
+  const isDark = mounted ? resolvedTheme === "dark" : false;
 
   return (
-    <div className={cn("flex flex-col gap-1.5", compact ? "items-center" : "")}>
-      {/* Row 1 — palette swatches */}
+    <div className={cn("flex flex-col gap-2", className)}>
       <div
-        className={cn(
-          "flex gap-1",
-          compact ? "justify-center" : "justify-between"
-        )}
+        className="grid grid-cols-3 gap-1.5"
         role="radiogroup"
-        aria-label="Choose palette"
+        aria-label="Choose color palette"
       >
         {PALETTES.map((p) => (
           <PaletteSwatch
             key={p.id}
+            id={`${idPrefix}-swatch-${p.id}`}
             palette={p.id}
             label={p.label}
-            accent={p.swatchAccent}
-            paper={p.swatchPaper}
+            accent={isDark ? p.swatchAccentDark : p.swatchAccentLight}
+            paper={isDark ? p.swatchPaperDark : p.swatchPaperLight}
             active={palette === p.id}
             onSelect={setPalette}
-            compact={compact}
           />
         ))}
       </div>
 
-      {/* Row 2 — light / dark toggle */}
       {mounted && (
         <button
-          id="palette-mode-toggle"
+          id={`${idPrefix}-mode-toggle`}
+          type="button"
           onClick={() => setTheme(isDark ? "light" : "dark")}
           className={cn(
-            "flex items-center justify-center gap-1.5 w-full px-2 py-1 text-[10px] font-mono uppercase tracking-widest",
-            "text-muted-foreground hover:text-foreground transition-colors duration-150",
-            "border border-border hover:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            "flex items-center justify-center gap-1.5 w-full min-h-9 px-2.5 py-1.5 text-[11px] font-mono uppercase tracking-widest",
+            "text-foreground/80 hover:text-foreground transition-[color,border-color,background-color] duration-150",
+            "border border-border hover:border-accent bg-background/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           )}
           aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
           style={{ borderRadius: "var(--radius)" }}
         >
           {isDark ? (
             <>
-              <Moon className="size-3 shrink-0" />
-              {!compact && <span>Dark</span>}
+              <Moon className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>Dark Mode</span>
             </>
           ) : (
             <>
-              <Sun className="size-3 shrink-0" />
-              {!compact && <span>Light</span>}
+              <Sun className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>Light Mode</span>
             </>
           )}
         </button>
@@ -86,60 +77,52 @@ export function PaletteSwitcher({ compact = false }: { compact?: boolean }) {
   );
 }
 
-/* ─── Individual swatch ───────────────────────────────────────────────────── */
-
 function PaletteSwatch({
+  id,
   palette,
   label,
   accent,
   paper,
   active,
   onSelect,
-  compact,
 }: {
+  id: string;
   palette: PaletteId;
   label: string;
   accent: string;
   paper: string;
   active: boolean;
   onSelect: (id: PaletteId) => void;
-  compact: boolean;
 }) {
   return (
     <button
-      id={`palette-swatch-${palette}`}
+      id={id}
+      type="button"
       role="radio"
       aria-checked={active}
       aria-label={`Switch to ${label} palette`}
       title={label}
       onClick={() => onSelect(palette)}
       className={cn(
-        "relative flex flex-col items-center gap-1 transition-colors duration-150 group",
-        "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-        compact ? "p-1" : "flex-1 px-1.5 py-1.5"
+        "relative flex flex-col items-center gap-1.5 px-1.5 py-2 min-h-11 transition-[color,background-color,border-color] duration-150",
+        "border focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+        active
+          ? "border-accent bg-muted/80"
+          : "border-border hover:border-ring bg-transparent"
       )}
-      style={{
-        borderRadius: "var(--radius)",
-        outline: active
-          ? "2px solid var(--ring)"
-          : "1px solid var(--border)",
-        outlineOffset: "1px",
-        background: active ? "var(--muted)" : "transparent",
-      }}
+      style={{ borderRadius: "var(--radius)" }}
     >
-      {/* Mini palette preview — paper background + accent stripe */}
       <span
         aria-hidden="true"
-        className="flex shrink-0 overflow-hidden"
+        className="flex shrink-0 overflow-hidden border border-border/60"
         style={{
-          width: compact ? 20 : 28,
-          height: compact ? 14 : 18,
+          width: 28,
+          height: 18,
           background: paper,
           borderRadius: "2px",
           position: "relative",
         }}
       >
-        {/* Accent stripe — simulates the active nav hairline */}
         <span
           style={{
             position: "absolute",
@@ -150,17 +133,16 @@ function PaletteSwatch({
             background: accent,
           }}
         />
-        {/* Two content lines — suggest data rows */}
         <span
           style={{
             position: "absolute",
             left: 7,
-            top: "25%",
+            top: "26%",
             right: 3,
             height: 2,
             borderRadius: 1,
             background: accent,
-            opacity: 0.5,
+            opacity: 0.6,
           }}
         />
         <span
@@ -172,30 +154,18 @@ function PaletteSwatch({
             height: 2,
             borderRadius: 1,
             background: accent,
-            opacity: 0.25,
+            opacity: 0.3,
           }}
         />
       </span>
-
-      {/* Label */}
-      {!compact && (
-        <span
-          className={cn(
-            "text-[9px] leading-none tracking-wide font-mono truncate w-full text-center",
-            active ? "text-foreground font-semibold" : "text-muted-foreground"
-          )}
-        >
-          {label}
-        </span>
-      )}
-
-      {/* Active dot indicator for compact mode */}
-      {compact && active && (
-        <span
-          className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full"
-          style={{ background: "var(--accent)" }}
-        />
-      )}
+      <span
+        className={cn(
+          "text-[9.5px] leading-tight tracking-tight font-mono w-full text-center whitespace-nowrap",
+          active ? "text-foreground font-semibold" : "text-muted-foreground"
+        )}
+      >
+        {label === "Court Glass" ? "Glass" : label}
+      </span>
     </button>
   );
 }

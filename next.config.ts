@@ -10,6 +10,16 @@ const supabaseHostname = (() => {
   }
 })();
 
+const securityHeaders = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  {
+    key: "Permissions-Policy",
+    value: "camera=(), microphone=(), geolocation=(), browsing-topics=()",
+  },
+];
+
 const nextConfig: NextConfig = {
   // React Compiler (Forget) — memoises components automatically
   reactCompiler: true,
@@ -19,39 +29,46 @@ const nextConfig: NextConfig = {
 
   // Optimised package imports — reduces bundle by tree-shaking large libs
   experimental: {
-    optimizePackageImports: [
-      "recharts",
-      "lucide-react",
-    ],
+    optimizePackageImports: ["recharts"],
   },
 
-  // Custom HTTP headers for cache control
+  // Custom HTTP headers for security and cache control
   async headers() {
-    if (process.env.NODE_ENV === "development") {
-      return [];
-    }
+    const isProd = process.env.NODE_ENV === "production";
+    const globalHeaders = [
+      ...securityHeaders,
+      ...(isProd
+        ? [
+            {
+              key: "Strict-Transport-Security",
+              value: "max-age=63072000; includeSubDomains; preload",
+            },
+          ]
+        : []),
+      ...(isProd && supabaseHostname
+        ? [
+            {
+              key: "Link",
+              value: `<https://${supabaseHostname}>; rel=preconnect, <https://${supabaseHostname}>; rel=dns-prefetch`,
+            },
+          ]
+        : []),
+    ];
 
     const rules = [
       {
-        // Cache favicons for a week
+        source: "/(.*)",
+        headers: globalHeaders,
+      },
+    ];
+
+    if (isProd) {
+      rules.push({
         source: "/favicon.ico",
         headers: [
           {
             key: "Cache-Control",
             value: "public, max-age=604800, stale-while-revalidate=86400",
-          },
-        ],
-      },
-    ];
-
-    if (supabaseHostname) {
-      rules.push({
-        // Preconnect to Supabase for all page responses
-        source: "/(.*)",
-        headers: [
-          {
-            key: "Link",
-            value: `<https://${supabaseHostname}>; rel=preconnect, <https://${supabaseHostname}>; rel=dns-prefetch`,
           },
         ],
       });

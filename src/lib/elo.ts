@@ -1,15 +1,46 @@
-export function getEloTier(elo: number | null | undefined) {
+export type EloTierKey =
+  | "legend"
+  | "grandmaster"
+  | "master"
+  | "expert"
+  | "club"
+  | "beginner"
+  | "rookie"
+  | "backyard";
+
+export type EloTier = {
+  key: EloTierKey;
+  label: string;
+  token: string;
+  minElo: number;
+};
+
+export function getEloTier(elo: number | null | undefined): EloTier {
   const currentElo = elo ?? 600;
 
-  if (currentElo >= 1500) return { label: "Legend", emoji: "🔥", color: "text-red-500", bg: "bg-red-500/15 border-red-500/30" };
-  if (currentElo >= 1300) return { label: "Grandmaster", emoji: "👑", color: "text-yellow-500", bg: "bg-yellow-500/15 border-yellow-500/30" };
-  if (currentElo >= 1050) return { label: "Master", emoji: "💎", color: "text-cyan-400", bg: "bg-cyan-500/15 border-cyan-500/30" };
-  if (currentElo >= 850) return { label: "Expert", emoji: "⚡", color: "text-blue-400", bg: "bg-blue-500/15 border-blue-500/30" };
-  if (currentElo >= 700) return { label: "Club Player", emoji: "🌟", color: "text-emerald-400", bg: "bg-emerald-500/15 border-emerald-500/30" };
-  if (currentElo >= 600) return { label: "Beginner", emoji: "🎯", color: "text-green-400", bg: "bg-green-500/15 border-green-500/30" };
-  if (currentElo >= 500) return { label: "Rookie", emoji: "🏸", color: "text-muted-foreground", bg: "bg-muted/30 border-border/50" };
-  
-  return { label: "Backyard Player", emoji: "🍃", color: "text-stone-500", bg: "bg-stone-500/10 border-border/50" };
+  if (currentElo >= 1500) {
+    return { key: "legend", label: "Legend", token: "var(--tier-legend)", minElo: 1500 };
+  }
+  if (currentElo >= 1300) {
+    return { key: "grandmaster", label: "Grandmaster", token: "var(--tier-grandmaster)", minElo: 1300 };
+  }
+  if (currentElo >= 1050) {
+    return { key: "master", label: "Master", token: "var(--tier-master)", minElo: 1050 };
+  }
+  if (currentElo >= 850) {
+    return { key: "expert", label: "Expert", token: "var(--tier-expert)", minElo: 850 };
+  }
+  if (currentElo >= 700) {
+    return { key: "club", label: "Club Player", token: "var(--tier-club)", minElo: 700 };
+  }
+  if (currentElo >= 600) {
+    return { key: "beginner", label: "Beginner", token: "var(--tier-beginner)", minElo: 600 };
+  }
+  if (currentElo >= 500) {
+    return { key: "rookie", label: "Rookie", token: "var(--tier-rookie)", minElo: 500 };
+  }
+
+  return { key: "backyard", label: "Backyard Player", token: "var(--tier-backyard)", minElo: 0 };
 }
 
 export function getNextTierProgress(elo: number | null | undefined) {
@@ -22,6 +53,6 @@ export function getNextTierProgress(elo: number | null | undefined) {
   if (currentElo >= 700) return { nextLabel: "Expert", nextElo: 850, prevElo: 700, current: currentElo };
   if (currentElo >= 600) return { nextLabel: "Club Player", nextElo: 700, prevElo: 600, current: currentElo };
   if (currentElo >= 500) return { nextLabel: "Beginner", nextElo: 600, prevElo: 500, current: currentElo };
-  
+
   return { nextLabel: "Rookie", nextElo: 500, prevElo: 400, current: currentElo };
 }

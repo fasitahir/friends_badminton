@@ -1,6 +1,6 @@
 import "server-only";
 
-import { revalidatePath } from "next/cache";
+import { revalidateMatches } from "./revalidation";
 
 /**
  * Shared bits for the /api/mobile route handlers.
@@ -42,12 +42,7 @@ export async function readJson(request: Request): Promise<unknown> {
   }
 }
 
-/** Same pages the website's server actions refresh after a match changes. */
+/** Same pages and cache tags the website's server actions refresh after a match changes. */
 export function revalidateAfterMatch(sessionId: string) {
-  revalidatePath(`/sessions/${sessionId}`);
-  revalidatePath("/sessions");
-  revalidatePath("/analytics");
-  revalidatePath("/players");
-  revalidatePath("/records");
-  revalidatePath("/");
+  revalidateMatches(sessionId);
 }

@@ -1,7 +1,13 @@
+import type { Metadata } from "next";
 import { getMatchesWithDetails, getPlayers, isSupabaseConfigured } from "@/lib/data";
 import { computeRecords } from "@/lib/analytics";
 import { RecordsGrid } from "@/components/dashboard/records-grid";
 import type { MatchWithDetails, Player } from "@/lib/supabase/types";
+
+export const metadata: Metadata = {
+  title: "Records",
+  description: "All-time Shuttle Stats hall of fame and club records.",
+};
 
 export const revalidate = 60;
 
@@ -18,7 +24,6 @@ export default async function RecordsPage() {
 
   return (
     <div className="flex flex-col gap-8">
-      {/* Header */}
       <div className="flex flex-col">
         <h1 className="text-3xl sm:text-4xl font-heading tracking-tight uppercase mb-1">
           Records
@@ -32,7 +37,10 @@ export default async function RecordsPage() {
       </div>
 
       {!isSupabaseConfigured() && (
-        <div className="border border-amber-500/30 bg-amber-500/10 px-4 py-3 font-mono text-xs uppercase tracking-wider text-amber-600 dark:text-amber-400">
+        <div
+          className="border border-border bg-secondary px-4 py-3 font-mono text-xs uppercase tracking-wider text-foreground"
+          style={{ borderRadius: "var(--radius)" }}
+        >
           Demo mode · connect Supabase to load records
         </div>
       )}

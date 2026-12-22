@@ -1,10 +1,12 @@
+import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Space_Grotesk, Plus_Jakarta_Sans, Lora } from "next/font/google";
 import { Sidebar, MobileNav } from "@/components/layout/sidebar";
+import { MobileHeader } from "@/components/layout/mobile-header";
+import { MobileHeaderSlot, SidebarSlot } from "@/components/layout/app-nav-shell";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/layout/theme-provider";
 import { PaletteProvider, PALETTE_SCRIPT } from "@/components/layout/palette-context";
-import { getIsAdmin } from "@/lib/auth";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -25,14 +27,12 @@ const spaceGrotesk = Space_Grotesk({
   display: "swap",
 });
 
-// Court Glass theme — rounded humanist sans for headings
 const plusJakartaSans = Plus_Jakarta_Sans({
   variable: "--font-jakarta",
   subsets: ["latin"],
   display: "swap",
 });
 
-// Field Journal theme — classical roman serif for headings
 const lora = Lora({
   variable: "--font-lora",
   subsets: ["latin"],
@@ -40,34 +40,35 @@ const lora = Lora({
 });
 
 export const metadata: Metadata = {
-  title: "Shuttle Stats — Tactical Telemetry",
+  title: {
+    default: "Shuttle Stats — Tactical Telemetry",
+    template: "%s — Shuttle Stats",
+  },
   description:
-    "Track badminton matches, analyze player performance, and discover winning partnerships with detailed statistics.",
+    "Track badminton matches, analyze player performance, and discover winning partnerships with detailed Elo statistics.",
+  openGraph: {
+    title: "Shuttle Stats — Badminton Analytics",
+    description:
+      "Track badminton matches, Elo power rankings, monthly win rates, and winning partnerships.",
+    type: "website",
+  },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
-  themeColor: "#0A0A0A",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f5f4f1" },
+    { media: "(prefers-color-scheme: dark)", color: "#141212" },
+  ],
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const isAdmin = await getIsAdmin();
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  let supabaseHostname: string | null = null;
-  if (supabaseUrl) {
-    try {
-      supabaseHostname = new URL(supabaseUrl).hostname;
-    } catch {
-      supabaseHostname = null;
-    }
-  }
-
   return (
     <html
       lang="en"
@@ -81,26 +82,24 @@ export default async function RootLayout({
           dangerouslySetInnerHTML={{ __html: PALETTE_SCRIPT }}
           suppressHydrationWarning
         />
-        {/* Preconnect to Supabase to eliminate TCP/TLS handshake latency */}
-        {supabaseHostname && (
-          <>
-            <link rel="preconnect" href={`https://${supabaseHostname}`} />
-            <link rel="dns-prefetch" href={`https://${supabaseHostname}`} />
-          </>
-        )}
       </head>
-      <body className="min-h-full flex relative font-sans" suppressHydrationWarning>
+      <body className="min-h-full flex flex-col md:flex-row relative font-sans" suppressHydrationWarning>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           <PaletteProvider>
-          <TooltipProvider>
-            <Sidebar isAdmin={isAdmin} />
-            <main className="flex-1 min-w-0 min-h-screen pb-20 md:pb-0">
-              <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
-                {children}
-              </div>
-            </main>
-            <MobileNav isAdmin={isAdmin} />
-          </TooltipProvider>
+            <TooltipProvider>
+              <Suspense fallback={<Sidebar isAdmin={false} />}>
+                <SidebarSlot />
+              </Suspense>
+              <Suspense fallback={<MobileHeader isAdmin={false} />}>
+                <MobileHeaderSlot />
+              </Suspense>
+              <main className="flex-1 min-w-0 min-h-screen pb-20 md:pb-0">
+                <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+                  {children}
+                </div>
+              </main>
+              <MobileNav />
+            </TooltipProvider>
           </PaletteProvider>
         </ThemeProvider>
       </body>

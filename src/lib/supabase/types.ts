@@ -14,6 +14,7 @@ export type Session = {
   name: string;
   date: string;
   notes: string | null;
+  client_ref?: string | null;
   created_at: string;
 };
 
@@ -38,7 +39,7 @@ export type TeamMember = {
 export type Pair = {
   id: string;
   player1_id: string;
-  player2_id: string;
+  player2_id: string | null;
   session_id: string;
   created_at: string;
 };
@@ -50,6 +51,9 @@ export type Match = {
   team2_id: string | null;
   best_of: number;
   winning_team_id: string | null;
+  match_type?: 'singles' | 'doubles';
+  is_ranked?: boolean;
+  client_ref?: string | null;
   created_at: string;
   created_by?: string | null;
   updated_by?: string | null;
@@ -76,7 +80,7 @@ export type MatchGame = {
 // Extended types with joined data
 export type PairWithPlayers = Pair & {
   player1: Player;
-  player2: Player;
+  player2: Player | null;
 };
 
 export type TeamWithMembers = Team & {

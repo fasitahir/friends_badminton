@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getMobileAdmin } from "@/lib/mobile-auth";
 import { json, preflight, readJson, revalidateAfterMatch, unauthorized } from "@/lib/mobile-api";
 import { buildGames, checkPlayers, checkSets, matchFields } from "@/lib/mobile-match";
+import { sanitizeDbError } from "@/lib/errors";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +46,7 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/mobile
     // Pairs belong to the match's own session, whatever the app sent.
     games = await buildGames(supabase, match.session_id, m.sets);
   } catch (err) {
-    return json(request, { error: err instanceof Error ? err.message : "Could not prepare the sets" }, 500);
+    return json(request, { error: sanitizeDbError(err, "Could not prepare the sets.", "mobile.matches.PATCH.buildGames") }, 500);
   }
 
   const { error } = await supabase.rpc("update_match_with_elo", {
@@ -58,7 +59,9 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/mobile
     p_match_type: m.match_type,
     p_is_ranked: m.is_ranked,
   });
-  if (error) return json(request, { error: error.message }, 500);
+  if (error) {
+    return json(request, { error: sanitizeDbError(error, "Could not update the match.", "mobile.matches.PATCH") }, 500);
+  }
 
   const { error: trackError } = await supabase
     .from("matches")
@@ -85,7 +88,9 @@ export async function DELETE(request: NextRequest, ctx: RouteContext<"/api/mobil
   if (!match) return json(request, { error: "That match was already removed." }, 404);
 
   const { error } = await supabase.rpc("delete_match_with_elo", { p_match_id: id });
-  if (error) return json(request, { error: error.message }, 500);
+  if (error) {
+    return json(request, { error: sanitizeDbError(error, "Could not delete the match.", "mobile.matches.DELETE") }, 500);
+  }
 
   revalidateAfterMatch(match.session_id);
   return json(request, { ok: true });

@@ -2,7 +2,8 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMobileAdmin } from "@/lib/mobile-auth";
 import { json, preflight, readJson, unauthorized } from "@/lib/mobile-api";
-import { revalidatePath } from "next/cache";
+import { sanitizeDbError } from "@/lib/errors";
+import { revalidateSessions } from "@/lib/revalidation";
 
 export const dynamic = "force-dynamic";
 
@@ -49,9 +50,10 @@ export async function POST(request: Request) {
     const { data: again } = await supabase.from("sessions").select("id").eq("client_ref", s.client_ref).maybeSingle();
     if (again) return json(request, { sessionId: again.id, existing: true });
   }
-  if (error || !data) return json(request, { error: error?.message ?? "Could not create the session." }, 500);
+  if (error || !data) {
+    return json(request, { error: sanitizeDbError(error, "Could not create the session.", "mobile.sessions.POST") }, 500);
+  }
 
-  revalidatePath("/sessions");
-  revalidatePath("/");
+  revalidateSessions(data.id);
   return json(request, { sessionId: data.id, existing: false }, 201);
 }
