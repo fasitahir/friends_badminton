@@ -29,11 +29,30 @@ export type EnrichedPlayerWithRecord = EnrichedPlayer & {
   setsLost: number;
   winRate: number;
   peakElo: number;
+  recentForm: ("W" | "L")[];
+};
+
+export type RecentHighlightSet = {
+  id: string;
+  sessionId: string;
+  sessionDate: string;
+  side1Name: string;
+  side2Name: string;
+  side1Score: number;
+  side2Score: number;
+  winner: 1 | 2;
+  eloDelta: number;
+  bwfTag: "Golden Pt" | "Deuce" | null;
+};
+
+export type SessionActivity = {
+  matches: number;
+  sets: number;
 };
 
 /**
- * Single-pass O(G) computation of per-player streaks, win/loss counts, peak Elo,
- * and 10-point Elo sparkline from matches ordered newest-first.
+ * Single-pass O(G) computation of per-player streaks, win/loss counts, 5-set form,
+ * peak Elo, and 10-point Elo sparkline from matches ordered newest-first.
  */
 export function enrichPlayersWithStats(
   players: Player[],
@@ -47,6 +66,7 @@ export function enrichPlayersWithStats(
     setsWon: number;
     setsLost: number;
     sparkline: number[];
+    recentForm: ("W" | "L")[];
     runningElo: number;
     peakElo: number;
   };
@@ -62,6 +82,7 @@ export function enrichPlayersWithStats(
       setsWon: 0,
       setsLost: 0,
       sparkline: [startElo],
+      recentForm: [],
       runningElo: startElo,
       peakElo: startElo,
     });
@@ -88,6 +109,10 @@ export function enrichPlayersWithStats(
           acc.totalSets++;
           if (wonSet) acc.setsWon++;
           else acc.setsLost++;
+
+          if (acc.recentForm.length < 5) {
+            acc.recentForm.unshift(wonSet ? "W" : "L");
+          }
 
           if (acc.streakActive) {
             if (wonSet) {
@@ -125,6 +150,7 @@ export function enrichPlayersWithStats(
       setsLost: acc.setsLost,
       winRate: acc.totalSets > 0 ? (acc.setsWon / acc.totalSets) * 100 : 0,
       sparkline: acc.sparkline,
+      recentForm: acc.recentForm,
       peakElo: acc.peakElo,
     };
   });
@@ -145,6 +171,68 @@ export function buildAllTimeStats(enrichedPlayers: EnrichedPlayerWithRecord[]): 
       elo: player.elo_rating,
       has_left: player.has_left,
       left_at: player.left_at,
+      recentForm: player.recentForm,
     }))
     .sort((a, b) => b.winRate - a.winRate || b.won - a.won);
+}
+
+/**
+ * Extracts the latest completed sets across newest-first matches for the dashboard score feed.
+ */
+export function extractRecentHighlightSets(
+  matches: MatchWithGames[],
+  limit = 5
+): RecentHighlightSet[] {
+  const results: RecentHighlightSet[] = [];
+
+  for (const m of matches) {
+    const games = [...(m.games || [])].sort((a, b) => b.game_number - a.game_number);
+    for (const g of games) {
+      if (!g.winning_pair_id || !g.pair1?.player1 || !g.pair2?.player1) continue;
+
+      const side1Name = g.pair1.player2
+        ? `${g.pair1.player1.name} & ${g.pair1.player2.name}`
+        : g.pair1.player1.name;
+      const side2Name = g.pair2.player2
+        ? `${g.pair2.player1.name} & ${g.pair2.player2.name}`
+        : g.pair2.player1.name;
+      const winner: 1 | 2 = g.winning_pair_id === g.pair1_id ? 1 : 2;
+      const rawDelta = winner === 1 ? g.pair1_elo_change : g.pair2_elo_change;
+      const maxScore = Math.max(g.pair1_score, g.pair2_score);
+      const bwfTag = maxScore >= 30 ? "Golden Pt" : maxScore > 21 ? "Deuce" : null;
+
+      results.push({
+        id: g.id,
+        sessionId: m.session_id,
+        sessionDate: m.session?.date ?? m.created_at,
+        side1Name,
+        side2Name,
+        side1Score: g.pair1_score,
+        side2Score: g.pair2_score,
+        winner,
+        eloDelta: rawDelta != null ? Math.abs(Math.round(rawDelta)) : 0,
+        bwfTag,
+      });
+
+      if (results.length >= limit) return results;
+    }
+  }
+
+  return results;
+}
+
+/**
+ * Aggregates match count and completed set count per session_id in a single pass.
+ */
+export function computeSessionActivityMap(
+  matches: MatchWithGames[]
+): Record<string, SessionActivity> {
+  const map: Record<string, SessionActivity> = {};
+  for (const m of matches) {
+    const current = map[m.session_id] ?? { matches: 0, sets: 0 };
+    current.matches += 1;
+    current.sets += (m.games || []).filter((g) => Boolean(g.winning_pair_id)).length;
+    map[m.session_id] = current;
+  }
+  return map;
 }

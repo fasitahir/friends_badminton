@@ -111,12 +111,13 @@ export type MatchWithGames = Match & {
   })[];
 };
 
-/** A player plus streak and recent-Elo data computed on the dashboard. */
+/** A player plus streak, 5-set form, and recent-Elo data computed on the dashboard. */
 export type EnrichedPlayer = Player & {
   winStreak: number;
   lossStreak: number;
   totalSets: number;
   sparkline: number[];
+  recentForm?: ("W" | "L")[];
 };
 
 /** All-time set record per player, shown beside the monthly leaderboard. */
@@ -132,6 +133,7 @@ export type AllTimeStat = {
   elo: number | null;
   has_left?: boolean | null;
   left_at?: string | null;
+  recentForm?: ("W" | "L")[];
 };
 
 export type SessionWithDetails = Session & {

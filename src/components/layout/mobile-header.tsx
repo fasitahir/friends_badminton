@@ -26,8 +26,8 @@ export function MobileHeader({ isAdmin }: { isAdmin?: boolean }) {
           <span className="font-heading font-semibold text-sm tracking-tight text-sidebar-foreground leading-none truncate">
             Shuttle Stats
           </span>
-          <span className="text-[10px] text-muted-foreground font-mono uppercase tracking-widest leading-none">
-            Court Telemetry
+          <span className="text-[11px] text-muted-foreground leading-none">
+            Badminton Club
           </span>
         </div>
       </Link>
@@ -63,8 +63,8 @@ export function MobileHeader({ isAdmin }: { isAdmin?: boolean }) {
             className="w-64 p-3 border border-border bg-popover text-popover-foreground"
             style={{ borderRadius: "var(--radius)" }}
           >
-            <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground mb-2">
-              Theme &amp; Palette
+            <p className="text-xs font-medium text-muted-foreground mb-2.5">
+              Appearance
             </p>
             <PaletteSwitcher />
           </PopoverContent>

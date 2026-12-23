@@ -160,8 +160,8 @@ const SEED_STYLES = {
 } as const;
 
 /**
- * Technical badminton seed chevron badge with feather-notch corners
- * (distinct from mobile's ribbon medals).
+ * Editorial badminton seed rank marker for top 3 standings positions
+ * (distinct from mobile's ribbon medals, avoiding synthetic polygon clip-paths).
  */
 export function FlightSeedBadge({
   rank,
@@ -176,20 +176,17 @@ export function FlightSeedBadge({
       role="img"
       aria-label={s.label}
       className={cn(
-        "inline-flex items-center justify-center relative size-7 sm:size-8 font-mono text-xs sm:text-sm font-bold tabular-nums shrink-0",
+        "inline-flex items-center justify-center relative h-6 min-w-6 px-1 font-mono text-xs font-semibold tabular-nums shrink-0",
         className
       )}
       style={{
         color: s.text,
         backgroundColor: s.bg,
-        border: `1px solid color-mix(in oklch, ${s.border} 55%, transparent)`,
-        clipPath:
-          rank === 1
-            ? "polygon(12% 0%, 88% 0%, 100% 25%, 100% 78%, 50% 100%, 0% 78%, 0% 25%)"
-            : "polygon(0% 0%, 100% 0%, 100% 80%, 50% 100%, 0% 80%)",
+        border: `1px solid color-mix(in oklch, ${s.border} 38%, transparent)`,
+        borderRadius: "var(--radius-sm)",
       }}
     >
-      {rank}
+      {String(rank).padStart(2, "0")}
     </span>
   );
 }

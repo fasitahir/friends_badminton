@@ -1,9 +1,26 @@
 "use client";
 
-import { TrendingUp, Trophy } from "lucide-react";
+import { useState } from "react";
+import { HelpCircle } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { LiveLeaderboard } from "@/components/dashboard/live-leaderboard";
-import { MonthlyLeaderboard } from "@/components/dashboard/monthly-leaderboard";
+import {
+  MonthlyLeaderboard,
+  type MonthlyBoardEntry,
+} from "@/components/dashboard/monthly-leaderboard";
 import type { MonthlyEntry } from "@/lib/monthly";
 import type { AllTimeStat, EnrichedPlayer } from "@/lib/supabase/types";
 
@@ -16,6 +33,14 @@ interface LeaderboardTabsProps {
   eloLeaderId?: string | null;
 }
 
+function formatMonthLabel(ym: string) {
+  const [y, m] = ym.split("-");
+  return new Date(Number(y), Number(m) - 1, 1).toLocaleDateString("en-US", {
+    month: "long",
+    year: "numeric",
+  });
+}
+
 export function LeaderboardTabs({
   players,
   availableMonths,
@@ -24,34 +49,159 @@ export function LeaderboardTabs({
   allTimeStats,
   eloLeaderId,
 }: LeaderboardTabsProps) {
+  const [activeTab, setActiveTab] = useState<string>("winrate");
+  const [selectedMonth, setSelectedMonth] = useState<string>(initialMonth);
+  const [entries, setEntries] = useState<MonthlyBoardEntry[]>(initialEntries);
+  const [loading, setLoading] = useState(false);
+
+  const activeRanked = players.filter((p) => p.elo_rating && !p.has_left);
+  const avgElo =
+    activeRanked.length > 0
+      ? Math.round(
+          activeRanked.reduce((sum, p) => sum + p.elo_rating, 0) / activeRanked.length
+        )
+      : 600;
+
+  async function handleMonthChange(val: string) {
+    setSelectedMonth(val);
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/monthly-leaderboard?month=${encodeURIComponent(val)}`);
+      if (res.ok) {
+        const data = await res.json();
+        setEntries(data);
+      } else {
+        setEntries([]);
+      }
+    } catch {
+      setEntries([]);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
-    <Tabs defaultValue="winrate" className="w-full">
-      <div className="flex items-center justify-between mb-4">
-        <TabsList className="gap-1 p-1 h-auto">
-          <TabsTrigger value="winrate" className="flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm">
-            <TrendingUp className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            <span>Monthly Win Rate</span>
-          </TabsTrigger>
-          <TabsTrigger value="elo" className="flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm">
-            <Trophy className="size-3.5 shrink-0" strokeWidth={1.75} style={{ color: "var(--color-elo)" }} aria-hidden="true" />
-            <span>Elo Power Ranking</span>
-          </TabsTrigger>
-        </TabsList>
-      </div>
+    <section
+      aria-label="Club Standings"
+      className="border border-border bg-card surface-card overflow-hidden"
+      style={{ borderRadius: "var(--radius)" }}
+    >
+      <Tabs
+        value={activeTab}
+        onValueChange={(val) => setActiveTab(String(val))}
+        className="w-full gap-0"
+      >
+        {/* Single unified toolbar — zero redundant headers */}
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-border">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="font-heading text-base font-semibold tracking-tight text-foreground">
+              Standings
+            </h2>
+            <TabsList className="h-8 p-0.5 bg-secondary/80 border border-border/70">
+              <TabsTrigger
+                value="winrate"
+                className="px-3 py-1 text-xs font-medium"
+              >
+                Monthly
+              </TabsTrigger>
+              <TabsTrigger
+                value="elo"
+                className="px-3 py-1 text-xs font-medium"
+              >
+                All-Time Elo
+              </TabsTrigger>
+            </TabsList>
+          </div>
 
-      <TabsContent value="winrate" className="mt-0">
-        <MonthlyLeaderboard
-          availableMonths={availableMonths}
-          initialMonth={initialMonth}
-          initialEntries={initialEntries}
-          allTimeStats={allTimeStats}
-          eloLeaderId={eloLeaderId}
-        />
-      </TabsContent>
+          <div className="flex items-center gap-2">
+            {activeTab === "winrate" ? (
+              <Select
+                value={selectedMonth}
+                onValueChange={(val) => handleMonthChange(val ?? initialMonth)}
+              >
+                <SelectTrigger
+                  id="leaderboard-month-select"
+                  aria-label="Select leaderboard month"
+                  className="h-8 text-xs font-medium min-w-40 bg-background/70 border-border focus:ring-2 focus:ring-ring"
+                  style={{ borderRadius: "var(--radius-sm)" }}
+                >
+                  <span data-slot="select-value" className="truncate">
+                    {formatMonthLabel(selectedMonth)}
+                  </span>
+                </SelectTrigger>
+                <SelectContent className="border-border text-xs">
+                  {availableMonths.map((m) => (
+                    <SelectItem key={m} value={m}>
+                      {formatMonthLabel(m)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+                <span>
+                  Club avg <strong className="font-mono text-foreground font-semibold">{avgElo}</strong>
+                </span>
+                <Dialog>
+                  <DialogTrigger
+                    render={
+                      <button
+                        type="button"
+                        aria-label="How Elo rating works"
+                        className="text-muted-foreground hover:text-foreground cursor-pointer inline-flex items-center p-1 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      >
+                        <HelpCircle className="size-3.5" aria-hidden="true" />
+                      </button>
+                    }
+                  />
+                  <DialogContent className="max-w-md border border-border bg-popover text-popover-foreground">
+                    <DialogHeader>
+                      <DialogTitle className="font-heading text-lg font-semibold tracking-tight">
+                        How Club Elo Works
+                      </DialogTitle>
+                    </DialogHeader>
+                    <div className="space-y-3 text-sm text-muted-foreground mt-2">
+                      <div className="flex justify-between border-b border-border pb-2">
+                        <span>Starting rating</span>
+                        <span className="font-mono text-foreground font-medium">600</span>
+                      </div>
+                      <div className="flex justify-between border-b border-border pb-2">
+                        <span>Max swing per set (K-factor)</span>
+                        <span className="font-mono text-foreground font-medium">24</span>
+                      </div>
+                      <div className="flex justify-between border-b border-border pb-2">
+                        <span>Upset victory</span>
+                        <span className="font-mono text-foreground font-medium">+13 to +23</span>
+                      </div>
+                      <div className="flex justify-between border-b border-border pb-2">
+                        <span>Expected victory</span>
+                        <span className="font-mono text-foreground font-medium">+1 to +11</span>
+                      </div>
+                      <p className="pt-1 text-xs leading-relaxed text-muted-foreground">
+                        Ratings update after every ranked set. Editing or removing a past match automatically recalculates the full club rating history.
+                      </p>
+                    </div>
+                  </DialogContent>
+                </Dialog>
+              </div>
+            )}
+          </div>
+        </div>
 
-      <TabsContent value="elo" className="mt-0">
-        <LiveLeaderboard players={players} eloLeaderId={eloLeaderId} />
-      </TabsContent>
-    </Tabs>
+        <TabsContent value="winrate" className="mt-0">
+          <MonthlyLeaderboard
+            monthLabel={formatMonthLabel(selectedMonth)}
+            entries={entries}
+            loading={loading}
+            allTimeStats={allTimeStats}
+            eloLeaderId={eloLeaderId}
+          />
+        </TabsContent>
+
+        <TabsContent value="elo" className="mt-0">
+          <LiveLeaderboard players={players} eloLeaderId={eloLeaderId} />
+        </TabsContent>
+      </Tabs>
+    </section>
   );
 }

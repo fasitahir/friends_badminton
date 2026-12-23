@@ -46,8 +46,8 @@ export function Sidebar({ isAdmin }: { isAdmin?: boolean }) {
             <span className="font-heading font-semibold text-base tracking-tight text-sidebar-foreground leading-none">
               Shuttle Stats
             </span>
-            <p className="text-[10px] text-muted-foreground font-mono uppercase tracking-widest leading-none mt-1">
-              Court Telemetry
+            <p className="text-[11px] text-muted-foreground leading-none mt-1">
+              Badminton Club
             </p>
           </div>
         </Link>
@@ -116,9 +116,6 @@ export function Sidebar({ isAdmin }: { isAdmin?: boolean }) {
             <span>Admin Login</span>
           </Link>
         )}
-        <p className="px-3 text-[10px] font-mono text-muted-foreground uppercase tracking-widest">
-          Shuttle Stats · v2.0
-        </p>
       </div>
     </aside>
   );

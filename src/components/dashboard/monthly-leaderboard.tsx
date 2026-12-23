@@ -1,20 +1,12 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LeaderboardRow } from "./leaderboard-row";
 import type { AllTimeStat } from "@/lib/supabase/types";
 
-interface MonthlyEntry {
+export interface MonthlyBoardEntry {
   player_id: string;
   sets_played: number;
   sets_won: number;
@@ -32,141 +24,109 @@ interface MonthlyEntry {
 }
 
 interface MonthlyLeaderboardProps {
-  availableMonths: string[];
-  initialMonth: string;
-  initialEntries: MonthlyEntry[];
+  monthLabel: string;
+  entries: MonthlyBoardEntry[];
+  loading: boolean;
   allTimeStats: AllTimeStat[];
   eloLeaderId?: string | null;
 }
 
-function formatMonthLabel(ym: string) {
-  const [y, m] = ym.split("-");
-  return new Date(Number(y), Number(m) - 1, 1).toLocaleDateString("en-US", {
-    month: "long",
-    year: "numeric",
-  });
-}
-
 export function MonthlyLeaderboard({
-  availableMonths,
-  initialMonth,
-  initialEntries,
+  monthLabel,
+  entries,
+  loading,
   allTimeStats,
   eloLeaderId,
 }: MonthlyLeaderboardProps) {
-  const [selectedMonth, setSelectedMonth] = useState<string>(initialMonth);
-  const [entries, setEntries] = useState<MonthlyEntry[]>(initialEntries);
-  const [loading, setLoading] = useState(false);
-
-  async function handleMonthChange(val: string) {
-    setSelectedMonth(val);
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/monthly-leaderboard?month=${encodeURIComponent(val)}`);
-      if (res.ok) {
-        const data = await res.json();
-        setEntries(data);
-      } else {
-        setEntries([]);
-      }
-    } catch {
-      setEntries([]);
-    } finally {
-      setLoading(false);
-    }
-  }
-
   const eligible = loading ? [] : entries.filter((e) => !e.player?.is_temporary);
   const displayedStats = eligible.slice(0, 10);
 
+  if (loading) {
+    return (
+      <div className="flex flex-col divide-y divide-border p-4 gap-3">
+        {Array.from({ length: 5 }).map((_, i) => (
+          <Skeleton key={i} className="h-12 w-full" />
+        ))}
+      </div>
+    );
+  }
+
+  if (displayedStats.length === 0) {
+    return (
+      <div className="px-5 py-12 text-center">
+        <p className="text-sm font-medium text-foreground">
+          No sets logged for {monthLabel}
+        </p>
+        <p className="text-xs text-muted-foreground mt-1">
+          Switch months above or record a matchday session to populate monthly standings.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between pb-3 border-b border-border mb-4 gap-3">
-        <h2 className="text-xs font-mono uppercase tracking-[0.2em] text-muted-foreground font-semibold">
-          Monthly Win Rate
-        </h2>
-
-        <Select
-          value={selectedMonth}
-          onValueChange={(val) => handleMonthChange(val ?? initialMonth)}
-        >
-          <SelectTrigger
-            id="leaderboard-month-select"
-            aria-label="Select leaderboard month"
-            className="h-9 text-xs font-mono uppercase w-48 bg-card border-border focus:ring-2 focus:ring-ring"
-          >
-            <SelectValue placeholder="Select period" />
-          </SelectTrigger>
-          <SelectContent className="border-border font-mono text-xs uppercase">
-            {availableMonths.map((m) => (
-              <SelectItem key={m} value={m}>
-                {formatMonthLabel(m)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
+      {/* Column header row */}
       <div
-        className="border border-border bg-card surface-card overflow-hidden"
-        style={{ borderRadius: "var(--radius)" }}
+        className="flex items-center gap-3 sm:gap-4 px-4 sm:px-5 py-2 border-b border-border bg-muted/30 text-[11px] font-medium text-muted-foreground"
+        aria-hidden="true"
       >
-        {loading && (
-          <div className="flex flex-col divide-y divide-border p-3 gap-3">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <Skeleton key={i} className="h-14 w-full" />
-            ))}
-          </div>
-        )}
-
-        {!loading && displayedStats.length === 0 && (
-          <div className="py-10 text-xs font-mono text-muted-foreground uppercase text-center">
-            No matches recorded for {formatMonthLabel(selectedMonth)}
-          </div>
-        )}
-
-        {!loading &&
-          displayedStats.map((entry, idx) => {
-            const allTime = allTimeStats.find((a) => a.id === entry.player_id);
-            return (
-              <LeaderboardRow
-                key={entry.player_id}
-                rank={idx}
-                playerId={entry.player_id}
-                name={entry.player?.name ?? entry.player_id}
-                elo={entry.player?.elo_rating}
-                hasLeft={entry.player?.has_left}
-                leftAt={entry.player?.left_at}
-                isLeader={idx === 0}
-                isEloLeader={Boolean(eloLeaderId && entry.player_id === eloLeaderId)}
-                isHighlighted={entry.win_rate >= 65}
-                winStreak={allTime?.winStreak ?? 0}
-                lossStreak={allTime?.lossStreak ?? 0}
-                totalSets={allTime?.totalSets ?? 0}
-                subtitle={idx === 0 ? "Monthly Leader" : undefined}
-                progressPercent={entry.win_rate}
-                metricPrimary={`${entry.win_rate.toFixed(0)}%`}
-                metricSecondary={
-                  <span className="text-[11px] font-mono tabular-nums text-muted-foreground">
-                    {entry.sets_won}W / {entry.sets_lost}L
-                  </span>
-                }
-              />
-            );
-          })}
+        <span className="w-7 text-center shrink-0">#</span>
+        <span className="flex-1 min-w-0">Player</span>
+        <span className="hidden md:block w-[118px] text-right shrink-0">Last 5</span>
+        <span className="hidden sm:block w-20 text-right shrink-0">Record</span>
+        <span className="w-16 sm:w-18 text-right shrink-0">Win %</span>
       </div>
 
-      {!loading && eligible.length > 0 && (
-        <div className="mt-3 flex justify-end">
-          <Link
-            href="/players"
-            className="inline-flex items-center gap-1 text-xs font-mono uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors"
-          >
-            <span>View full roster</span>
-            <ArrowRight className="size-3.5" aria-hidden="true" />
-          </Link>
-        </div>
-      )}
+      <div className="flex flex-col">
+        {displayedStats.map((entry, idx) => {
+          const allTime = allTimeStats.find((a) => a.id === entry.player_id);
+          return (
+            <LeaderboardRow
+              key={entry.player_id}
+              rank={idx}
+              playerId={entry.player_id}
+              name={entry.player?.name ?? entry.player_id}
+              nickname={entry.player?.nickname}
+              elo={entry.player?.elo_rating}
+              hasLeft={entry.player?.has_left}
+              leftAt={entry.player?.left_at}
+              isLeader={idx === 0}
+              isEloLeader={Boolean(eloLeaderId && entry.player_id === eloLeaderId)}
+              isHighlighted={entry.win_rate >= 65}
+              winStreak={allTime?.winStreak ?? 0}
+              lossStreak={allTime?.lossStreak ?? 0}
+              totalSets={allTime?.totalSets ?? 0}
+              recentForm={allTime?.recentForm}
+              progressPercent={entry.win_rate}
+              middleSlot={
+                <span className="text-xs font-mono tabular-nums text-muted-foreground">
+                  {entry.sets_won}W–{entry.sets_lost}L
+                </span>
+              }
+              metricPrimary={`${entry.win_rate.toFixed(0)}%`}
+              metricSecondary={
+                <span className="text-[11px] font-mono tabular-nums text-muted-foreground">
+                  {entry.sets_played} {entry.sets_played === 1 ? "set" : "sets"}
+                </span>
+              }
+            />
+          );
+        })}
+      </div>
+
+      <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 border-t border-border bg-muted/20 text-xs text-muted-foreground">
+        <span className="tabular-nums">
+          Showing top {displayedStats.length} of {eligible.length} players in {monthLabel}
+        </span>
+        <Link
+          href="/players"
+          className="inline-flex items-center gap-1 font-medium text-foreground hover:text-accent transition-colors"
+        >
+          <span>Full roster</span>
+          <ArrowRight className="size-3.5" aria-hidden="true" />
+        </Link>
+      </div>
     </div>
   );
 }

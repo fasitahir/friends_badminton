@@ -62,19 +62,10 @@
   --radius-4xl: var(--radius);
 }
 
-/* GPU-composited skeleton shimmer & ambient streak indicators */
+/* GPU-composited skeleton shimmer */
 @keyframes skeleton-pulse {
   0%, 100% {
     opacity: 0.45;
-  }
-  50% {
-    opacity: 0.9;
-  }
-}
-
-@keyframes streak-breathe {
-  0%, 100% {
-    opacity: 0.35;
   }
   50% {
     opacity: 0.85;
@@ -94,28 +85,14 @@
 
   .animate-glow-fire {
     position: relative;
-    box-shadow: inset 2px 0 0 0 var(--aviation-red);
-  }
-  .animate-glow-fire::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: linear-gradient(90deg, var(--fire-glow) 0%, transparent 45%);
-    animation: streak-breathe 3.6s var(--ease-in-out) infinite;
+    box-shadow: inset 2px 0 0 0 var(--accent);
+    background-image: linear-gradient(90deg, color-mix(in oklch, var(--accent) 5%, transparent) 0%, transparent 38%);
   }
 
   .animate-glow-cold {
     position: relative;
     box-shadow: inset 2px 0 0 0 var(--cold-stripe);
-  }
-  .animate-glow-cold::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: linear-gradient(90deg, var(--cold-glow) 0%, transparent 45%);
-    animation: streak-breathe 4.2s var(--ease-in-out) infinite;
+    background-image: linear-gradient(90deg, color-mix(in oklch, var(--cold-stripe) 5%, transparent) 0%, transparent 38%);
   }
 
   .scrollbar-none {
@@ -128,11 +105,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .skeleton-shimmer,
-  .animate-glow-fire::after,
-  .animate-glow-cold::after {
+  .skeleton-shimmer {
     animation: none;
-    opacity: 0.55;
+    opacity: 0.6;
   }
 }
 
@@ -240,37 +215,37 @@
 }
 
 .dark {
-  /* Paper & elevated dark surfaces */
-  --background: oklch(10.5% 0.008 27);
-  --card:       oklch(14.2% 0.009 27);
-  --popover:    oklch(16.5% 0.009 27);
-  --secondary:  oklch(18.5% 0.009 27);
-  --muted:      oklch(19.5% 0.009 27);
+  /* Paper & elevated dark surfaces — layered warm obsidian rather than pitch-black void */
+  --background: oklch(12.2% 0.007 35);
+  --card:       oklch(16.2% 0.008 35);
+  --popover:    oklch(18.5% 0.008 35);
+  --secondary:  oklch(20.0% 0.008 35);
+  --muted:      oklch(21.2% 0.008 35);
 
   /* Ink */
-  --foreground:           oklch(93% 0.006 60);
-  --card-foreground:      oklch(93% 0.006 60);
-  --popover-foreground:   oklch(93% 0.006 60);
-  --primary:              oklch(93% 0.006 60);
-  --primary-foreground:   oklch(11% 0.008 27);
-  --secondary-foreground: oklch(93% 0.006 60);
-  --muted-foreground:     oklch(67% 0.008 45); /* WCAG AA >= 5.6:1 on card/muted */
+  --foreground:           oklch(94% 0.005 60);
+  --card-foreground:      oklch(94% 0.005 60);
+  --popover-foreground:   oklch(94% 0.005 60);
+  --primary:              oklch(94% 0.005 60);
+  --primary-foreground:   oklch(12% 0.007 35);
+  --secondary-foreground: oklch(94% 0.005 60);
+  --muted-foreground:     oklch(69% 0.007 45); /* WCAG AA >= 5.6:1 on card/muted */
 
   /* Accent — aviation red */
-  --accent:                 oklch(56% 0.22 27);
+  --accent:                 oklch(58% 0.21 27);
   --accent-foreground:      oklch(98% 0.004 27);
-  --aviation-red:           oklch(56% 0.22 27);
+  --aviation-red:           oklch(58% 0.21 27);
   --destructive:            oklch(62% 0.22 27);
   --destructive-foreground: oklch(98% 0.004 27);
 
   /* Win / Loss */
-  --color-win:  oklch(68% 0.17 148);
-  --color-loss: oklch(64% 0.20 27);
+  --color-win:  oklch(70% 0.16 148);
+  --color-loss: oklch(65% 0.19 27);
 
   /* Borders & inputs */
-  --border: oklch(24% 0.008 30);
-  --input:  oklch(26% 0.008 30);
-  --ring:   oklch(48% 0.010 30);
+  --border: oklch(26% 0.008 35);
+  --input:  oklch(28% 0.008 35);
+  --ring:   oklch(50% 0.010 35);
 
   /* Streak & status tokens */
   --cold-stripe:      oklch(68% 0.16 225);
@@ -280,8 +255,8 @@
   --cold-glow-strong: oklch(65% 0.16 225 / 0.38);
 
   /* Elo highlight */
-  --color-elo:      oklch(82% 0.16 84);
-  --color-elo-glow: oklch(82% 0.16 84 / 0.42);
+  --color-elo:      oklch(82% 0.15 84);
+  --color-elo-glow: oklch(82% 0.15 84 / 0.40);
 
   /* Temp player pill */
   --color-temp: oklch(76% 0.13 55);
@@ -307,14 +282,14 @@
   --color-avatar-h: oklch(64% 0.19 332);
 
   /* Sidebar */
-  --sidebar:                    oklch(12.2% 0.008 27);
-  --sidebar-foreground:         oklch(93% 0.006 60);
-  --sidebar-primary:            oklch(93% 0.006 60);
-  --sidebar-primary-foreground: oklch(11% 0.008 27);
-  --sidebar-accent:             oklch(17.5% 0.009 27);
-  --sidebar-accent-foreground:  oklch(93% 0.006 60);
-  --sidebar-border:             oklch(24% 0.008 30);
-  --sidebar-ring:               oklch(48% 0.010 30);
+  --sidebar:                    oklch(14.0% 0.007 35);
+  --sidebar-foreground:         oklch(94% 0.005 60);
+  --sidebar-primary:            oklch(94% 0.005 60);
+  --sidebar-primary-foreground: oklch(12% 0.007 35);
+  --sidebar-accent:             oklch(19.5% 0.008 35);
+  --sidebar-accent-foreground:  oklch(94% 0.005 60);
+  --sidebar-border:             oklch(24.5% 0.008 35);
+  --sidebar-ring:               oklch(50% 0.010 35);
 }
 
 @layer base {

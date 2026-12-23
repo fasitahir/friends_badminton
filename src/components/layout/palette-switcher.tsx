@@ -53,8 +53,8 @@ export function PaletteSwitcher({ className }: { className?: string }) {
           type="button"
           onClick={() => setTheme(isDark ? "light" : "dark")}
           className={cn(
-            "flex items-center justify-center gap-1.5 w-full min-h-9 px-2.5 py-1.5 text-[11px] font-mono uppercase tracking-widest",
-            "text-foreground/80 hover:text-foreground transition-[color,border-color,background-color] duration-150",
+            "flex items-center justify-center gap-1.5 w-full min-h-9 px-2.5 py-1.5 text-xs font-medium",
+            "text-foreground/85 hover:text-foreground transition-[color,border-color,background-color] duration-150",
             "border border-border hover:border-accent bg-background/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           )}
           aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
@@ -63,12 +63,12 @@ export function PaletteSwitcher({ className }: { className?: string }) {
           {isDark ? (
             <>
               <Moon className="size-3.5 shrink-0" aria-hidden="true" />
-              <span>Dark Mode</span>
+              <span>Dark mode</span>
             </>
           ) : (
             <>
               <Sun className="size-3.5 shrink-0" aria-hidden="true" />
-              <span>Light Mode</span>
+              <span>Light mode</span>
             </>
           )}
         </button>

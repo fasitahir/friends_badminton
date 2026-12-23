@@ -41,7 +41,7 @@ const lora = Lora({
 
 export const metadata: Metadata = {
   title: {
-    default: "Shuttle Stats — Tactical Telemetry",
+    default: "Shuttle Stats — Badminton Club Match Centre",
     template: "%s — Shuttle Stats",
   },
   description:
