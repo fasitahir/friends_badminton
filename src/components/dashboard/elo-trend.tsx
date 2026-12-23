@@ -7,7 +7,10 @@ export function EloTrend({ elo }: EloTrendProps) {
 
   if (delta > 0) {
     return (
-      <span className="text-[11px] font-mono tabular-nums text-win">
+      <span
+        className="text-xs font-mono tabular-nums text-win"
+        aria-label={`Up ${delta} Elo from base 600`}
+      >
         +{delta}
       </span>
     );
@@ -15,14 +18,20 @@ export function EloTrend({ elo }: EloTrendProps) {
 
   if (delta < 0) {
     return (
-      <span className="text-[11px] font-mono tabular-nums text-loss">
+      <span
+        className="text-xs font-mono tabular-nums text-loss"
+        aria-label={`Down ${Math.abs(delta)} Elo from base 600`}
+      >
         {delta}
       </span>
     );
   }
 
   return (
-    <span className="text-[11px] font-mono tabular-nums text-muted-foreground">
+    <span
+      className="text-xs font-mono tabular-nums text-muted-foreground"
+      aria-label="At 600 base Elo"
+    >
       ±0
     </span>
   );

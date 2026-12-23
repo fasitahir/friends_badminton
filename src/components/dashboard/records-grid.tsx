@@ -181,6 +181,7 @@ function RecordCard({
                 {entry.href ? (
                   <Link
                     href={entry.href}
+                    scroll={!entry.href.includes("#set-")}
                     className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   >
                     {row}

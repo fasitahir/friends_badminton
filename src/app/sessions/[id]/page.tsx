@@ -27,10 +27,15 @@ export async function generateMetadata({
 
 export default async function SessionDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ set?: string | string[] }>;
 }) {
-  const { id } = await params;
+  const [{ id }, resolvedSearch] = await Promise.all([params, searchParams]);
+  const initialHighlightedSetId = Array.isArray(resolvedSearch.set)
+    ? resolvedSearch.set[0] ?? null
+    : resolvedSearch.set ?? null;
 
   // Parallelize auth, session header, and all session-scoped relations via nested selects
   const supabase = await createClient();
@@ -139,6 +144,7 @@ export default async function SessionDetailPage({
       isAdmin={isAdmin}
       isSuperAdmin={isSuperAdmin}
       schedule={schedule as unknown as SessionScheduleRow[]}
+      initialHighlightedSetId={initialHighlightedSetId}
     />
   );
 }

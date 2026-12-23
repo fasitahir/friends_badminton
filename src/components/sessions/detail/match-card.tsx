@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Pencil, Shield, Trash2, Trophy, Users, User } from "lucide-react";
-import type { MatchWithDetails } from "@/lib/supabase/types";
+import type { MatchWithDetails, PairWithPlayers } from "@/lib/supabase/types";
 import { deleteMatch } from "@/app/actions/matches";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -31,6 +31,44 @@ interface MatchCardProps {
   onDeleted: () => void;
 }
 
+function PairLinks({
+  pair,
+  won,
+}: {
+  pair: PairWithPlayers | null | undefined;
+  won: boolean;
+}) {
+  return (
+    <span
+      className={`text-sm leading-snug break-words ${
+        won ? "font-semibold text-foreground" : "text-muted-foreground"
+      }`}
+    >
+      {pair?.player1 ? (
+        <Link
+          href={`/players/${pair.player1.id}`}
+          className="hover:text-accent transition-colors"
+        >
+          {pair.player1.name}
+        </Link>
+      ) : (
+        formatPairName(pair)
+      )}
+      {pair?.player2 && (
+        <>
+          {" & "}
+          <Link
+            href={`/players/${pair.player2.id}`}
+            className="hover:text-accent transition-colors"
+          >
+            {pair.player2.name}
+          </Link>
+        </>
+      )}
+    </span>
+  );
+}
+
 export function MatchCard({
   match,
   index,
@@ -44,6 +82,9 @@ export function MatchCard({
   const isSingles = match.match_type === "singles";
   const isRanked = match.is_ranked !== false;
   const games = [...(match.games ?? [])].sort((a, b) => a.game_number - b.game_number);
+  const containsHighlightedSet = Boolean(
+    highlightedSetId && games.some((g) => g.id === highlightedSetId)
+  );
 
   const handleDelete = async () => {
     const res = await deleteMatch(match.id, sessionId);
@@ -51,14 +92,14 @@ export function MatchCard({
   };
 
   return (
-    <Card>
+    <Card className={containsHighlightedSet ? "border-accent/60" : undefined}>
       <CardContent className="p-4 flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2 flex-wrap">
-            <Badge variant="outline" className="font-mono text-[11px] font-bold">
+            <Badge variant="outline" className="font-mono text-xs font-bold">
               Match #{index}
             </Badge>
-            <Badge variant="secondary" className="font-mono text-[10px] uppercase gap-1">
+            <Badge variant="secondary" className="font-mono text-[11px] uppercase gap-1">
               {isSingles ? (
                 <User className="size-3" aria-hidden="true" />
               ) : (
@@ -66,11 +107,11 @@ export function MatchCard({
               )}
               <span>{isSingles ? "Singles" : "Doubles"}</span>
             </Badge>
-            <Badge variant="secondary" className="font-mono text-[10px] uppercase">
+            <Badge variant="secondary" className="font-mono text-[11px] uppercase">
               Bo{match.best_of}
             </Badge>
             {!isRanked && (
-              <Badge variant="outline" className="font-mono text-[10px] uppercase text-muted-foreground">
+              <Badge variant="outline" className="font-mono text-[11px] uppercase text-muted-foreground">
                 Casual
               </Badge>
             )}
@@ -134,7 +175,7 @@ export function MatchCard({
         </div>
 
         {/* Sets */}
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2.5">
           {games.length > 0 ? (
             games.map((g) => {
               const isHighlightedSet = highlightedSetId === g.id;
@@ -157,133 +198,192 @@ export function MatchCard({
                 <div
                   key={g.id}
                   id={`set-${g.id}`}
-                  className={`scroll-mt-24 grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4 p-2.5 sm:p-3 border transition-[border-color,background-color,box-shadow] duration-300 target:border-accent target:ring-2 target:ring-accent/35 ${
+                  className={`scroll-mt-24 border p-3 sm:p-3.5 transition-[border-color,background-color,box-shadow] duration-300 target:border-accent target:ring-2 target:ring-accent/35 ${
                     isHighlightedSet
-                      ? "border-accent ring-2 ring-accent/35 bg-accent/10"
+                      ? "border-accent ring-2 ring-accent/40 bg-accent/10"
                       : "border-border bg-secondary/35"
                   }`}
                   style={{ borderRadius: "var(--radius-sm)" }}
                 >
-                  {/* Side 1 */}
-                  <div className="flex flex-col min-w-0">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span
-                        className={`text-xs sm:text-sm truncate ${
-                          p1Won ? "font-bold text-foreground" : "text-muted-foreground"
-                        }`}
-                      >
-                        {g.pair1?.player1 ? (
-                          <Link
-                            href={`/players/${g.pair1.player1.id}`}
-                            className="hover:text-accent transition-colors"
+                  {/* Mobile (< sm): Clean 2-row broadcast scoreboard — zero truncation or orphaned icons */}
+                  <div className="flex sm:hidden flex-col gap-2">
+                    <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-border/60">
+                      <span className="text-xs font-mono font-medium uppercase text-muted-foreground">
+                        Set {g.game_number}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {isHighlightedSet && (
+                          <span
+                            className="text-[11px] font-medium px-1.5 py-0.5 leading-none"
+                            style={{
+                              color: "var(--accent)",
+                              backgroundColor: "color-mix(in oklch, var(--accent) 14%, transparent)",
+                              borderRadius: "var(--radius-sm)",
+                            }}
                           >
-                            {g.pair1.player1.name}
-                          </Link>
-                        ) : (
-                          formatPairName(g.pair1)
+                            Record set
+                          </span>
                         )}
-                        {g.pair1?.player2 && (
-                          <>
-                            {" & "}
-                            <Link
-                              href={`/players/${g.pair1.player2.id}`}
-                              className="hover:text-accent transition-colors"
-                            >
-                              {g.pair1.player2.name}
-                            </Link>
-                          </>
+                        {setTag && (
+                          <span
+                            className="text-[11px] font-medium px-1.5 py-0.5 border leading-none"
+                            style={{
+                              color: setTag.color,
+                              borderColor: `color-mix(in oklch, ${setTag.color} 35%, transparent)`,
+                              backgroundColor: `color-mix(in oklch, ${setTag.color} 10%, transparent)`,
+                              borderRadius: "var(--radius-sm)",
+                            }}
+                          >
+                            {setTag.text}
+                          </span>
                         )}
-                      </span>
-                      {p1Won && (
-                        <Trophy className="size-3.5 text-win shrink-0" aria-label="Winner" />
-                      )}
+                      </div>
                     </div>
-                    {isRanked && p1Delta != null && (
+
+                    {/* Mobile Side 1 Row */}
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex flex-col min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <PairLinks pair={g.pair1} won={p1Won} />
+                          {p1Won && (
+                            <Trophy className="size-3.5 text-win shrink-0" aria-label="Winner" />
+                          )}
+                        </div>
+                        {isRanked && p1Delta != null && (
+                          <span
+                            className={`text-xs font-mono tabular-nums mt-0.5 ${
+                              p1Delta >= 0 ? "text-win" : "text-loss"
+                            }`}
+                          >
+                            {p1Delta > 0 ? `+${p1Delta}` : p1Delta} Elo
+                          </span>
+                        )}
+                      </div>
                       <span
-                        className={`text-[10px] font-mono tabular-nums ${
-                          p1Delta >= 0 ? "text-win" : "text-loss"
+                        className={`font-mono text-lg font-bold tabular-nums min-w-8 text-right shrink-0 ${
+                          p1Won ? "text-win" : "text-muted-foreground"
                         }`}
                       >
-                        {p1Delta > 0 ? `+${p1Delta}` : p1Delta} Elo
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Score Pill + BWF Set Tag */}
-                  <div className="flex flex-col items-center shrink-0 gap-1">
-                    <span className="text-[10px] font-mono uppercase text-muted-foreground leading-none">
-                      Set {g.game_number}
-                    </span>
-                    <div
-                      className="flex items-center gap-1.5 px-2.5 py-1 border border-border bg-card font-mono text-sm sm:text-base font-bold tabular-nums"
-                      style={{ borderRadius: "var(--radius-sm)" }}
-                    >
-                      <span className={p1Won ? "text-win" : "text-foreground"}>
                         {g.pair1_score}
                       </span>
-                      <span className="text-muted-foreground font-normal text-xs">–</span>
-                      <span className={p2Won ? "text-win" : "text-foreground"}>
+                    </div>
+
+                    {/* Mobile Side 2 Row */}
+                    <div className="flex items-center justify-between gap-3 pt-1.5 border-t border-border/40">
+                      <div className="flex flex-col min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <PairLinks pair={g.pair2} won={p2Won} />
+                          {p2Won && (
+                            <Trophy className="size-3.5 text-win shrink-0" aria-label="Winner" />
+                          )}
+                        </div>
+                        {isRanked && p2Delta != null && (
+                          <span
+                            className={`text-xs font-mono tabular-nums mt-0.5 ${
+                              p2Delta >= 0 ? "text-win" : "text-loss"
+                            }`}
+                          >
+                            {p2Delta > 0 ? `+${p2Delta}` : p2Delta} Elo
+                          </span>
+                        )}
+                      </div>
+                      <span
+                        className={`font-mono text-lg font-bold tabular-nums min-w-8 text-right shrink-0 ${
+                          p2Won ? "text-win" : "text-muted-foreground"
+                        }`}
+                      >
                         {g.pair2_score}
                       </span>
                     </div>
-                    {setTag && (
-                      <span
-                        className="text-[9px] font-mono uppercase tracking-wider px-1.5 py-0.5 border leading-none"
-                        style={{
-                          color: setTag.color,
-                          borderColor: `color-mix(in oklch, ${setTag.color} 35%, transparent)`,
-                          backgroundColor: `color-mix(in oklch, ${setTag.color} 10%, transparent)`,
-                          borderRadius: "var(--radius-sm)",
-                        }}
-                      >
-                        {setTag.text}
-                      </span>
-                    )}
                   </div>
 
-                  {/* Side 2 */}
-                  <div className="flex flex-col items-end min-w-0 text-right">
-                    <div className="flex items-center justify-end gap-1.5 flex-wrap">
-                      {p2Won && (
-                        <Trophy className="size-3.5 text-win shrink-0" aria-label="Winner" />
+                  {/* Desktop (sm+): Horizontal 3-column scoreboard */}
+                  <div className="hidden sm:grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+                    {/* Side 1 */}
+                    <div className="flex flex-col min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <PairLinks pair={g.pair1} won={p1Won} />
+                        {p1Won && (
+                          <Trophy className="size-3.5 text-win shrink-0" aria-label="Winner" />
+                        )}
+                      </div>
+                      {isRanked && p1Delta != null && (
+                        <span
+                          className={`text-xs font-mono tabular-nums mt-0.5 ${
+                            p1Delta >= 0 ? "text-win" : "text-loss"
+                          }`}
+                        >
+                          {p1Delta > 0 ? `+${p1Delta}` : p1Delta} Elo
+                        </span>
                       )}
-                      <span
-                        className={`text-xs sm:text-sm truncate ${
-                          p2Won ? "font-bold text-foreground" : "text-muted-foreground"
-                        }`}
-                      >
-                        {g.pair2?.player1 ? (
-                          <Link
-                            href={`/players/${g.pair2.player1.id}`}
-                            className="hover:text-accent transition-colors"
-                          >
-                            {g.pair2.player1.name}
-                          </Link>
-                        ) : (
-                          formatPairName(g.pair2)
-                        )}
-                        {g.pair2?.player2 && (
-                          <>
-                            {" & "}
-                            <Link
-                              href={`/players/${g.pair2.player2.id}`}
-                              className="hover:text-accent transition-colors"
-                            >
-                              {g.pair2.player2.name}
-                            </Link>
-                          </>
-                        )}
-                      </span>
                     </div>
-                    {isRanked && p2Delta != null && (
-                      <span
-                        className={`text-[10px] font-mono tabular-nums ${
-                          p2Delta >= 0 ? "text-win" : "text-loss"
-                        }`}
-                      >
-                        {p2Delta > 0 ? `+${p2Delta}` : p2Delta} Elo
+
+                    {/* Score Pill + BWF Set Tag */}
+                    <div className="flex flex-col items-center shrink-0 gap-1">
+                      <span className="text-[11px] font-mono uppercase text-muted-foreground leading-none">
+                        Set {g.game_number}
                       </span>
-                    )}
+                      <div
+                        className="flex items-center gap-1.5 px-3 py-1 border border-border bg-card font-mono text-base font-bold tabular-nums"
+                        style={{ borderRadius: "var(--radius-sm)" }}
+                      >
+                        <span className={p1Won ? "text-win" : "text-foreground"}>
+                          {g.pair1_score}
+                        </span>
+                        <span className="text-muted-foreground font-normal text-xs">–</span>
+                        <span className={p2Won ? "text-win" : "text-foreground"}>
+                          {g.pair2_score}
+                        </span>
+                      </div>
+                      {(setTag || isHighlightedSet) && (
+                        <div className="flex items-center gap-1">
+                          {isHighlightedSet && (
+                            <span
+                              className="text-[10px] font-medium px-1.5 py-0.5 leading-none"
+                              style={{
+                                color: "var(--accent)",
+                                backgroundColor: "color-mix(in oklch, var(--accent) 14%, transparent)",
+                                borderRadius: "var(--radius-sm)",
+                              }}
+                            >
+                              Record set
+                            </span>
+                          )}
+                          {setTag && (
+                            <span
+                              className="text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 border leading-none"
+                              style={{
+                                color: setTag.color,
+                                borderColor: `color-mix(in oklch, ${setTag.color} 35%, transparent)`,
+                                backgroundColor: `color-mix(in oklch, ${setTag.color} 10%, transparent)`,
+                                borderRadius: "var(--radius-sm)",
+                              }}
+                            >
+                              {setTag.text}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Side 2 */}
+                    <div className="flex flex-col items-end min-w-0 text-right">
+                      <div className="flex items-center justify-end gap-1.5">
+                        {p2Won && (
+                          <Trophy className="size-3.5 text-win shrink-0" aria-label="Winner" />
+                        )}
+                        <PairLinks pair={g.pair2} won={p2Won} />
+                      </div>
+                      {isRanked && p2Delta != null && (
+                        <span
+                          className={`text-xs font-mono tabular-nums mt-0.5 ${
+                            p2Delta >= 0 ? "text-win" : "text-loss"
+                          }`}
+                        >
+                          {p2Delta > 0 ? `+${p2Delta}` : p2Delta} Elo
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
               );
@@ -295,8 +395,8 @@ export function MatchCard({
 
         {/* Superadmin audit trail */}
         {isSuperAdmin && (match.created_by_admin || match.updated_by_admin) && (
-          <div className="flex items-center gap-3 pt-2 border-t border-border/60 text-[11px] font-mono text-muted-foreground flex-wrap">
-            <Shield className="size-3 shrink-0" aria-hidden="true" />
+          <div className="flex items-center gap-3 pt-2 border-t border-border/60 text-xs font-mono text-muted-foreground flex-wrap">
+            <Shield className="size-3.5 shrink-0" aria-hidden="true" />
             {match.created_by_admin && <span>Logged by {match.created_by_admin.username}</span>}
             {match.updated_by_admin && <span>Edited by {match.updated_by_admin.username}</span>}
           </div>

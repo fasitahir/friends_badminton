@@ -100,67 +100,71 @@ export default async function DashboardPage() {
     {
       label: "Sessions",
       value: String(sessionCount ?? 0),
-      detail: latestSession
-        ? `Latest: ${latestSession.name} · ${formatShortDate(latestSession.date)}`
-        : "No sessions recorded yet",
+      primaryDetail: latestSession ? latestSession.name : "No sessions yet",
+      secondaryDetail: latestSession ? formatShortDate(latestSession.date) : null,
       href: "/sessions",
     },
     {
-      label: "Matches Logged",
+      label: "Matches",
       value: String(matchCount ?? 0),
-      detail: `${totalCompletedSets} ${totalCompletedSets === 1 ? "set" : "sets"} · ${activeRankedPlayers.length} active players`,
+      primaryDetail: `${totalCompletedSets} ${totalCompletedSets === 1 ? "set" : "sets"} played`,
+      secondaryDetail: `${activeRankedPlayers.length} active players`,
       href: "/sessions",
     },
     {
       label: `${currentMonthName} Win Rate`,
       value: topWinRateEntry ? `${topWinRateEntry.win_rate.toFixed(1)}%` : "—",
-      detail: topWinRateEntry
-        ? `${topWinRateEntry.player.name} · ${topWinRateEntry.sets_won}W–${topWinRateEntry.sets_lost}L`
+      primaryDetail: topWinRateEntry
+        ? topWinRateEntry.player.name
         : `No sets in ${currentMonthName}`,
+      secondaryDetail: topWinRateEntry
+        ? `${topWinRateEntry.sets_won} won · ${topWinRateEntry.sets_lost} lost`
+        : null,
       href: topWinRateEntry ? `/players/${topWinRateEntry.player_id}` : "/players",
       accent: "win" as const,
     },
     {
       label: "Top Seed",
       value: topEloPlayer ? String(Math.round(topEloPlayer.elo_rating)) : "—",
-      detail: topEloPlayer
-        ? `${topEloPlayer.name} · ${topEloPlayer.setsWon}W–${topEloPlayer.setsLost}L (${topEloPlayer.winRate.toFixed(0)}%)`
-        : "No ranked players yet",
+      primaryDetail: topEloPlayer ? topEloPlayer.name : "No ranked players",
+      secondaryDetail: topEloPlayer
+        ? `${topEloPlayer.setsWon}W–${topEloPlayer.setsLost}L · ${topEloPlayer.winRate.toFixed(0)}%`
+        : null,
       href: topEloPlayer ? `/players/${topEloPlayer.id}` : "/players",
       accent: "elo" as const,
     },
   ];
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-7">
       {/* Editorial Masthead */}
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-1">
-        <div className="flex flex-col gap-1">
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="flex flex-col gap-1.5 min-w-0">
           <h1 className="font-heading text-2xl sm:text-3xl font-semibold tracking-tight text-foreground leading-tight">
             Club Overview
           </h1>
-          <p className="text-sm text-muted-foreground tabular-nums">
+          <p className="text-sm text-muted-foreground leading-relaxed tabular-nums">
             {activeRankedPlayers.length > 0
               ? `Standings, set records, win rates, and Elo ratings · Club avg ${clubAvgElo} Elo`
               : "Badminton club standings, win rates, recent scorelines, and matchday records"}
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0">
           <Link
             href="/sessions"
-            className="inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-medium border border-border bg-card surface-card text-foreground hover:border-accent hover:text-accent transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="inline-flex items-center gap-2 h-10 px-4 text-xs font-medium border border-border bg-card surface-card text-foreground hover:border-accent hover:text-accent transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             style={{ borderRadius: "var(--radius)" }}
           >
-            <CalendarDays className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <CalendarDays className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span>Sessions</span>
           </Link>
           <Link
             href="/players"
-            className="inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-medium border border-border/80 bg-transparent text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="inline-flex items-center gap-2 h-10 px-4 text-xs font-medium border border-border/80 bg-transparent text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             style={{ borderRadius: "var(--radius)" }}
           >
-            <Users className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <Users className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span>Roster</span>
           </Link>
         </div>
@@ -169,35 +173,35 @@ export default async function DashboardPage() {
       {/* Understated Environment Notice (only when Supabase env vars are missing) */}
       {!isConfigured && (
         <div
-          className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-2.5 border border-border bg-card surface-card text-xs text-muted-foreground"
+          className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3 border border-border bg-card surface-card text-xs text-muted-foreground leading-relaxed"
           style={{ borderRadius: "var(--radius)" }}
         >
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-start sm:items-center gap-2.5 min-w-0">
             <span
-              className="size-2 rounded-full shrink-0"
+              className="size-2 rounded-full shrink-0 mt-1.5 sm:mt-0"
               style={{ backgroundColor: "var(--color-elo)" }}
               aria-hidden="true"
             />
-            <span>
+            <span className="break-words">
               Database not connected. Add your Supabase credentials to{" "}
               <code className="font-mono text-foreground bg-muted px-1.5 py-0.5">.env.local</code>{" "}
               to load live club statistics.
             </span>
           </div>
-          <span className="text-[11px] text-muted-foreground/80 shrink-0 pl-4.5 sm:pl-0">
+          <span className="text-xs text-muted-foreground/80 shrink-0 pl-4.5 sm:pl-0">
             Local preview
           </span>
         </div>
       )}
 
-      {/* Balanced 4-Stat Club Front Strip (Sessions · Matches · Win Rate · Top Seed) */}
+      {/* Balanced 4-Stat Club Front Strip (2x2 up to xl so tiles never crowd, 4-col on xl+) */}
       <section
         aria-label="Club Summary Statistics"
-        className="relative grid grid-cols-2 lg:grid-cols-4 border border-border bg-card surface-card overflow-hidden"
+        className="relative grid grid-cols-2 xl:grid-cols-4 border border-border bg-card surface-card overflow-hidden"
         style={{ borderRadius: "var(--radius)" }}
       >
         <BroadcastCourtBlueprint
-          opacity={0.045}
+          opacity={0.04}
           showSpecs={false}
           className="absolute inset-0 size-full"
         />
@@ -205,39 +209,48 @@ export default async function DashboardPage() {
           <Link
             key={stat.label}
             href={stat.href}
-            className="group relative flex flex-col justify-between gap-2 px-4 py-4 sm:px-5 sm:py-5 border-r border-b lg:border-b-0 border-border last:border-r-0 [&:nth-child(2)]:border-r-0 lg:[&:nth-child(2)]:border-r [&:nth-child(3)]:border-b-0 [&:nth-child(4)]:border-b-0 hover:bg-muted/30 transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:outline-none"
+            className="group relative flex flex-col gap-3 p-4 sm:p-5 border-r border-b xl:border-b-0 border-border last:border-r-0 [&:nth-child(2)]:border-r-0 xl:[&:nth-child(2)]:border-r [&:nth-child(3)]:border-b-0 [&:nth-child(4)]:border-b-0 hover:bg-muted/30 transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:outline-none min-w-0"
           >
-            <span
-              className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground group-hover:text-foreground transition-colors"
-              style={stat.accent === "elo" ? { color: "var(--color-elo)" } : undefined}
-            >
-              {stat.accent === "elo" && <TopSeedApex size={14} />}
-              <span className="truncate">{stat.label}</span>
-            </span>
+            <div className="flex flex-col gap-2.5">
+              <span
+                className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground group-hover:text-foreground transition-colors leading-snug"
+                style={stat.accent === "elo" ? { color: "var(--color-elo)" } : undefined}
+              >
+                {stat.accent === "elo" && <TopSeedApex size={14} />}
+                <span>{stat.label}</span>
+              </span>
 
-            <div
-              className="font-heading text-3xl sm:text-4xl font-semibold tracking-tight tabular-nums leading-none text-foreground"
-              style={
-                stat.accent === "elo"
-                  ? { color: "var(--color-elo)" }
-                  : stat.accent === "win" && topWinRateEntry
-                    ? { color: "var(--color-win)" }
-                    : undefined
-              }
-            >
-              {stat.value}
+              <div
+                className="font-heading text-3xl sm:text-4xl font-semibold tracking-tight tabular-nums leading-none text-foreground"
+                style={
+                  stat.accent === "elo"
+                    ? { color: "var(--color-elo)" }
+                    : stat.accent === "win" && topWinRateEntry
+                      ? { color: "var(--color-win)" }
+                      : undefined
+                }
+              >
+                {stat.value}
+              </div>
             </div>
 
-            <p className="text-xs text-muted-foreground truncate tabular-nums">
-              {stat.detail}
-            </p>
+            <div className="mt-auto flex flex-col gap-0.5 text-xs leading-snug min-w-0 pt-0.5">
+              <span className="font-medium text-foreground/90 break-words">
+                {stat.primaryDetail}
+              </span>
+              {stat.secondaryDetail && (
+                <span className="text-muted-foreground tabular-nums break-words">
+                  {stat.secondaryDetail}
+                </span>
+              )}
+            </div>
           </Link>
         ))}
       </section>
 
-      {/* Main Split: All-Stats Standings + Living Club Rail */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-8">
+      {/* Main Split: Full-width Standings up to xl (1280px), spacious 8/4 split on xl+ */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-7 items-start">
+        <div className="xl:col-span-8 min-w-0">
           <LeaderboardTabs
             players={enrichedPlayers.filter((p) => !p.is_temporary && !p.has_left)}
             availableMonths={availableMonths}
@@ -248,17 +261,20 @@ export default async function DashboardPage() {
           />
         </div>
 
-        <aside className="lg:col-span-4 flex flex-col gap-5" aria-label="Club Activity">
+        <aside
+          className="xl:col-span-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-1 gap-6 min-w-0"
+          aria-label="Club Activity"
+        >
           {/* Recent Badminton Scorelines */}
           <section
-            className="border border-border bg-card surface-card overflow-hidden"
+            className="border border-border bg-card surface-card overflow-hidden min-w-0"
             style={{ borderRadius: "var(--radius)" }}
           >
-            <div className="px-4 sm:px-5 py-3.5 border-b border-border flex items-center justify-between gap-2">
-              <h2 className="font-heading text-sm font-semibold tracking-tight text-foreground">
+            <div className="px-4 sm:px-5 py-4 border-b border-border flex items-center justify-between gap-2">
+              <h2 className="font-heading text-base font-semibold tracking-tight text-foreground">
                 Recent Scores
               </h2>
-              <span className="text-[11px] font-mono text-muted-foreground">
+              <span className="text-xs font-mono text-muted-foreground">
                 21-pt sets
               </span>
             </div>
@@ -268,16 +284,17 @@ export default async function DashboardPage() {
                 {recentSets.map((set) => (
                   <Link
                     key={set.id}
-                    href={`/sessions/${set.sessionId}#set-${set.id}`}
-                    className="group block px-4 sm:px-5 py-3 hover:bg-muted/35 transition-colors"
+                    href={`/sessions/${set.sessionId}?set=${set.id}#set-${set.id}`}
+                    scroll={false}
+                    className="group block px-4 sm:px-5 py-3.5 hover:bg-muted/35 transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:outline-none"
                   >
-                    <div className="flex flex-col gap-1">
-                      <div className="flex items-center justify-between gap-3 text-xs">
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex items-start justify-between gap-3 text-sm leading-snug">
                         <span
                           className={
                             set.winner === 1
-                              ? "font-semibold text-foreground group-hover:text-accent transition-colors truncate"
-                              : "text-muted-foreground truncate"
+                              ? "font-semibold text-foreground group-hover:text-accent transition-colors break-words min-w-0"
+                              : "text-muted-foreground break-words min-w-0"
                           }
                         >
                           {set.side1Name}
@@ -285,20 +302,20 @@ export default async function DashboardPage() {
                         <span
                           className={
                             set.winner === 1
-                              ? "font-mono font-bold tabular-nums text-foreground shrink-0"
-                              : "font-mono tabular-nums text-muted-foreground shrink-0"
+                              ? "font-mono font-bold tabular-nums text-foreground shrink-0 min-w-7 text-right"
+                              : "font-mono tabular-nums text-muted-foreground shrink-0 min-w-7 text-right"
                           }
                         >
                           {set.side1Score}
                         </span>
                       </div>
 
-                      <div className="flex items-center justify-between gap-3 text-xs">
+                      <div className="flex items-start justify-between gap-3 text-sm leading-snug">
                         <span
                           className={
                             set.winner === 2
-                              ? "font-semibold text-foreground group-hover:text-accent transition-colors truncate"
-                              : "text-muted-foreground truncate"
+                              ? "font-semibold text-foreground group-hover:text-accent transition-colors break-words min-w-0"
+                              : "text-muted-foreground break-words min-w-0"
                           }
                         >
                           {set.side2Name}
@@ -306,8 +323,8 @@ export default async function DashboardPage() {
                         <span
                           className={
                             set.winner === 2
-                              ? "font-mono font-bold tabular-nums text-foreground shrink-0"
-                              : "font-mono tabular-nums text-muted-foreground shrink-0"
+                              ? "font-mono font-bold tabular-nums text-foreground shrink-0 min-w-7 text-right"
+                              : "font-mono tabular-nums text-muted-foreground shrink-0 min-w-7 text-right"
                           }
                         >
                           {set.side2Score}
@@ -315,14 +332,14 @@ export default async function DashboardPage() {
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 mt-2 text-[11px] text-muted-foreground">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mt-2.5 text-xs text-muted-foreground">
                       <div className="flex items-center gap-2">
                         <span className="font-mono tabular-nums">
                           {formatShortDate(set.sessionDate)}
                         </span>
                         {set.bwfTag && (
                           <span
-                            className="px-1.5 py-0.5 text-[10px] font-medium"
+                            className="px-1.5 py-0.5 text-xs font-medium leading-none"
                             style={{
                               color: "var(--color-elo)",
                               backgroundColor:
@@ -344,7 +361,7 @@ export default async function DashboardPage() {
                 ))}
               </div>
             ) : (
-              <div className="px-4 sm:px-5 py-7 text-xs text-muted-foreground">
+              <div className="px-4 sm:px-5 py-7 text-sm text-muted-foreground leading-relaxed">
                 Recent set scorelines will appear here once matches are logged.
               </div>
             )}
@@ -352,11 +369,11 @@ export default async function DashboardPage() {
 
           {/* Recent Sessions */}
           <section
-            className="border border-border bg-card surface-card overflow-hidden"
+            className="border border-border bg-card surface-card overflow-hidden min-w-0"
             style={{ borderRadius: "var(--radius)" }}
           >
-            <div className="px-4 sm:px-5 py-3.5 border-b border-border flex items-center justify-between gap-2">
-              <h2 className="font-heading text-sm font-semibold tracking-tight text-foreground">
+            <div className="px-4 sm:px-5 py-4 border-b border-border flex items-center justify-between gap-2">
+              <h2 className="font-heading text-base font-semibold tracking-tight text-foreground">
                 Recent Sessions
               </h2>
               <Link
@@ -375,20 +392,20 @@ export default async function DashboardPage() {
                     <Link
                       key={session.id}
                       href={`/sessions/${session.id}`}
-                      className="group flex items-center justify-between gap-3 px-4 sm:px-5 py-3 hover:bg-muted/35 transition-colors"
+                      className="group flex items-start justify-between gap-3 px-4 sm:px-5 py-3.5 hover:bg-muted/35 transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:outline-none"
                     >
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-foreground group-hover:text-accent transition-colors truncate">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium text-foreground group-hover:text-accent transition-colors leading-snug break-words">
                           {session.name}
                         </p>
                         {activity && (
-                          <p className="text-[11px] text-muted-foreground tabular-nums mt-0.5">
+                          <p className="text-xs text-muted-foreground tabular-nums mt-1">
                             {activity.matches} {activity.matches === 1 ? "match" : "matches"} ·{" "}
                             {activity.sets} {activity.sets === 1 ? "set" : "sets"}
                           </p>
                         )}
                       </div>
-                      <span className="font-mono text-xs text-muted-foreground tabular-nums shrink-0">
+                      <span className="font-mono text-xs text-muted-foreground tabular-nums shrink-0 pt-0.5">
                         {formatShortDate(session.date)}
                       </span>
                     </Link>
@@ -396,7 +413,7 @@ export default async function DashboardPage() {
                 })}
               </div>
             ) : (
-              <div className="px-4 sm:px-5 py-7 text-xs text-muted-foreground">
+              <div className="px-4 sm:px-5 py-7 text-sm text-muted-foreground leading-relaxed">
                 No sessions recorded yet.
               </div>
             )}

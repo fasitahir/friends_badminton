@@ -45,10 +45,13 @@ export function SessionDetail({
   isAdmin,
   isSuperAdmin,
   schedule,
+  initialHighlightedSetId = null,
 }: SessionDetailProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState("matches");
-  const [highlightedSetId, setHighlightedSetId] = useState<string | null>(null);
+  const [highlightedSetId, setHighlightedSetId] = useState<string | null>(
+    initialHighlightedSetId
+  );
   const [editSessionOpen, setEditSessionOpen] = useState(false);
   const [editSessionError, setEditSessionError] = useState("");
   const [editSessionBusy, setEditSessionBusy] = useState(false);
@@ -58,28 +61,46 @@ export function SessionDetail({
   const [prefill, setPrefill] = useState<PrefillMatch | null>(null);
 
   useEffect(() => {
-    const syncHashTarget = () => {
-      const hash = window.location.hash;
-      if (!hash.startsWith("#set-")) {
-        setHighlightedSetId(null);
-        return;
-      }
-      const setId = decodeURIComponent(hash.slice("#set-".length));
-      if (!setId) return;
-      setActiveTab("matches");
-      setHighlightedSetId(setId);
-      requestAnimationFrame(() => {
+    const timers: number[] = [];
+
+    const scrollToSet = (setId: string) => {
+      const attemptScroll = () => {
         const el = document.getElementById(`set-${setId}`);
         if (el) {
           el.scrollIntoView({ behavior: "smooth", block: "center" });
         }
-      });
+      };
+      requestAnimationFrame(attemptScroll);
+      // Follow-up scroll after layout/router scroll restoration settles
+      timers.push(window.setTimeout(attemptScroll, 200));
     };
 
-    syncHashTarget();
-    window.addEventListener("hashchange", syncHashTarget);
-    return () => window.removeEventListener("hashchange", syncHashTarget);
-  }, []);
+    const syncTarget = () => {
+      const params = new URLSearchParams(window.location.search);
+      const querySet = params.get("set");
+      const hash = window.location.hash;
+      const hashSet = hash.startsWith("#set-")
+        ? decodeURIComponent(hash.slice("#set-".length))
+        : null;
+      const resolvedId = querySet || hashSet || initialHighlightedSetId;
+
+      if (!resolvedId) {
+        setHighlightedSetId(null);
+        return;
+      }
+
+      setActiveTab("matches");
+      setHighlightedSetId(resolvedId);
+      scrollToSet(resolvedId);
+    };
+
+    syncTarget();
+    window.addEventListener("hashchange", syncTarget);
+    return () => {
+      window.removeEventListener("hashchange", syncTarget);
+      timers.forEach((id) => window.clearTimeout(id));
+    };
+  }, [initialHighlightedSetId]);
 
   const refresh = () => router.refresh();
 
@@ -287,7 +308,7 @@ export function SessionDetail({
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="h-auto p-1 gap-1 flex-wrap">
+        <TabsList className="grid grid-cols-2 sm:inline-flex w-full sm:w-fit h-auto p-1 gap-1">
           <TabsTrigger value="matches" className="h-9 px-3 gap-1.5 text-xs sm:text-sm">
             <Swords className="size-3.5" aria-hidden="true" />
             <span>Matches</span>

@@ -143,13 +143,13 @@ describe("analytics calculations", () => {
       id: "g1",
       label: "Ali & Bilal",
       value: 7,
-      href: "/sessions/s1#set-g1",
+      href: "/sessions/s1?set=g1#set-g1",
     });
     expect(records.biggestMarginWin[1]).toMatchObject({
       id: "g2",
       label: "Zain",
       value: 3,
-      href: "/sessions/s1#set-g2",
+      href: "/sessions/s1?set=g2#set-g2",
     });
   });
 });

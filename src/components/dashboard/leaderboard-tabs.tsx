@@ -101,28 +101,28 @@ export function LeaderboardTabs({
         className="w-full gap-0"
       >
         {/* Single unified toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-border">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-4 border-b border-border">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="font-heading text-base font-semibold tracking-tight text-foreground">
+            <h2 className="font-heading text-base sm:text-lg font-semibold tracking-tight text-foreground">
               Standings
             </h2>
-            <TabsList className="h-8 p-0.5 bg-secondary/80 border border-border/70">
+            <TabsList className="h-9 p-0.5 bg-secondary/80 border border-border/70">
               <TabsTrigger
                 value="winrate"
-                className="px-3 py-1 text-xs font-medium"
+                className="px-3.5 py-1.5 text-xs font-medium"
               >
                 Monthly
               </TabsTrigger>
               <TabsTrigger
                 value="alltime"
-                className="px-3 py-1 text-xs font-medium"
+                className="px-3.5 py-1.5 text-xs font-medium"
               >
                 All-Time
               </TabsTrigger>
             </TabsList>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             {activeTab === "winrate" ? (
               <Select
                 value={selectedMonth}
@@ -131,7 +131,7 @@ export function LeaderboardTabs({
                 <SelectTrigger
                   id="leaderboard-month-select"
                   aria-label="Select leaderboard month"
-                  className="h-8 text-xs font-medium min-w-40 bg-background/70 border-border focus:ring-2 focus:ring-ring"
+                  className="h-9 text-xs font-medium min-w-44 bg-background/70 border-border focus:ring-2 focus:ring-ring"
                   style={{ borderRadius: "var(--radius-sm)" }}
                 >
                   <span data-slot="select-value" className="truncate">
@@ -147,7 +147,10 @@ export function LeaderboardTabs({
                 </SelectContent>
               </Select>
             ) : (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs text-muted-foreground hidden sm:inline">
+                  Sort by
+                </span>
                 <div
                   className="inline-flex items-center p-0.5 bg-secondary/80 border border-border/70"
                   role="group"
@@ -163,7 +166,7 @@ export function LeaderboardTabs({
                         onClick={() => setAllTimeSort(opt.key)}
                         aria-pressed={active}
                         className={cn(
-                          "px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          "px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                           active
                             ? "bg-background text-foreground shadow-xs"
                             : "text-muted-foreground hover:text-foreground"
@@ -183,9 +186,10 @@ export function LeaderboardTabs({
                         type="button"
                         aria-label="How Elo rating works"
                         title={`Club avg Elo: ${avgElo}`}
-                        className="text-muted-foreground hover:text-foreground cursor-pointer inline-flex items-center p-1 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        className="text-muted-foreground hover:text-foreground cursor-pointer inline-flex items-center justify-center size-8 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        style={{ borderRadius: "var(--radius-sm)" }}
                       >
-                        <HelpCircle className="size-3.5" aria-hidden="true" />
+                        <HelpCircle className="size-4" aria-hidden="true" />
                       </button>
                     }
                   />

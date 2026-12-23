@@ -472,7 +472,7 @@ export function computeRecords(
               label: pairLabel(winnerPair),
               detail: `beat ${pairLabel(loserPair)} · ${winnerScore}–${loserScore}`,
               value: margin,
-              href: `/sessions/${match.session_id}#set-${game.id}`,
+              href: `/sessions/${match.session_id}?set=${game.id}#set-${game.id}`,
               winnerScore,
               timestamp: matchTimestamp,
             });

@@ -36,6 +36,7 @@ export interface SessionDetailProps {
   isAdmin?: boolean;
   isSuperAdmin?: boolean;
   schedule: SessionScheduleRow[];
+  initialHighlightedSetId?: string | null;
 }
 
 export function formatPairName(pair: PairWithPlayers | null | undefined): string {
