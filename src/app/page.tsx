@@ -268,7 +268,7 @@ export default async function DashboardPage() {
                 {recentSets.map((set) => (
                   <Link
                     key={set.id}
-                    href={`/sessions/${set.sessionId}`}
+                    href={`/sessions/${set.sessionId}#set-${set.id}`}
                     className="group block px-4 sm:px-5 py-3 hover:bg-muted/35 transition-colors"
                   >
                     <div className="flex flex-col gap-1">

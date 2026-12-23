@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -48,6 +48,7 @@ export function SessionDetail({
 }: SessionDetailProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState("matches");
+  const [highlightedSetId, setHighlightedSetId] = useState<string | null>(null);
   const [editSessionOpen, setEditSessionOpen] = useState(false);
   const [editSessionError, setEditSessionError] = useState("");
   const [editSessionBusy, setEditSessionBusy] = useState(false);
@@ -55,6 +56,30 @@ export function SessionDetail({
   const [matchModalOpen, setMatchModalOpen] = useState(false);
   const [editingMatch, setEditingMatch] = useState<MatchWithDetails | null>(null);
   const [prefill, setPrefill] = useState<PrefillMatch | null>(null);
+
+  useEffect(() => {
+    const syncHashTarget = () => {
+      const hash = window.location.hash;
+      if (!hash.startsWith("#set-")) {
+        setHighlightedSetId(null);
+        return;
+      }
+      const setId = decodeURIComponent(hash.slice("#set-".length));
+      if (!setId) return;
+      setActiveTab("matches");
+      setHighlightedSetId(setId);
+      requestAnimationFrame(() => {
+        const el = document.getElementById(`set-${setId}`);
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      });
+    };
+
+    syncHashTarget();
+    window.addEventListener("hashchange", syncHashTarget);
+    return () => window.removeEventListener("hashchange", syncHashTarget);
+  }, []);
 
   const refresh = () => router.refresh();
 
@@ -308,6 +333,7 @@ export function SessionDetail({
                   sessionId={session.id}
                   isAdmin={isAdmin}
                   isSuperAdmin={isSuperAdmin}
+                  highlightedSetId={highlightedSetId}
                   onEdit={openEditMatch}
                   onDeleted={refresh}
                 />

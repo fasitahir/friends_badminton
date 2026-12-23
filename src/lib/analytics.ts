@@ -403,9 +403,8 @@ export function computeRecords(
   // Track per-duo aggregates
   const duoWins = new Map<string, { label: string; wins: number; played: number }>();
 
-  // Track margin records
-  let biggestMargin = -1;
-  let biggestMarginEntry: RecordEntry | null = null;
+  // Track margin records (all qualifying sets so top 5 are linked directly to their set)
+  const marginCandidates: Array<RecordEntry & { winnerScore: number; timestamp: number }> = [];
 
   // Sort matches chronologically for streak computation
   const sortedMatches = [...matches].sort(
@@ -413,6 +412,7 @@ export function computeRecords(
   );
 
   for (const match of sortedMatches) {
+    const matchTimestamp = new Date(match.created_at).getTime();
     for (const game of match.games || []) {
       if (!game.winning_pair_id || !game.pair1 || !game.pair2) continue;
 
@@ -455,7 +455,7 @@ export function computeRecords(
           }
         }
 
-        // Biggest margin win (all-real games only)
+        // Biggest margin win (all-real games only) — links directly to the specific set
         if (
           allReal &&
           typeof game.pair1_score === "number" &&
@@ -466,14 +466,16 @@ export function computeRecords(
           const winnerScore = pair1Won ? game.pair1_score : game.pair2_score;
           const loserScore = pair1Won ? game.pair2_score : game.pair1_score;
           const margin = winnerScore - loserScore;
-          if (margin > biggestMargin) {
-            biggestMargin = margin;
-            biggestMarginEntry = {
+          if (margin > 0) {
+            marginCandidates.push({
               id: game.id,
               label: pairLabel(winnerPair),
               detail: `beat ${pairLabel(loserPair)} · ${winnerScore}–${loserScore}`,
               value: margin,
-            };
+              href: `/sessions/${match.session_id}#set-${game.id}`,
+              winnerScore,
+              timestamp: matchTimestamp,
+            });
           }
         }
 
@@ -601,8 +603,23 @@ export function computeRecords(
       })
   );
 
-  // Biggest margin win
-  const biggestMarginWin: RecordEntry[] = biggestMarginEntry ? [biggestMarginEntry] : [];
+  // Biggest margin win (top 5 sets, each linking directly to the session set)
+  const biggestMarginWin: RecordEntry[] = topN(
+    marginCandidates
+      .sort(
+        (a, b) =>
+          b.value - a.value ||
+          b.winnerScore - a.winnerScore ||
+          b.timestamp - a.timestamp
+      )
+      .map(({ id, label, detail, value, href }) => ({
+        id,
+        label,
+        detail,
+        value,
+        href,
+      }))
+  );
 
   // Best duo (min 5 sets)
   const bestDuo: RecordEntry[] = topN(

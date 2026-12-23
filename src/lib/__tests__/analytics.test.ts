@@ -4,6 +4,7 @@ import {
   computeAllPlayerStats,
   computeBestPartners,
   computeHeadToHead,
+  computeRecords,
   computeToughestOpponents,
 } from "@/lib/analytics";
 import type { MatchWithDetails, PairWithPlayers, Player } from "@/lib/supabase/types";
@@ -133,5 +134,22 @@ describe("analytics calculations", () => {
 
     const opps = computeToughestOpponents(ali.id, players, matches);
     expect(opps.some((o) => o.opponent.id === zain.id)).toBe(true);
+  });
+
+  it("links biggestMarginWin records directly to the matching session set anchor", () => {
+    const records = computeRecords(players, matches);
+    expect(records.biggestMarginWin).toHaveLength(2);
+    expect(records.biggestMarginWin[0]).toMatchObject({
+      id: "g1",
+      label: "Ali & Bilal",
+      value: 7,
+      href: "/sessions/s1#set-g1",
+    });
+    expect(records.biggestMarginWin[1]).toMatchObject({
+      id: "g2",
+      label: "Zain",
+      value: 3,
+      href: "/sessions/s1#set-g2",
+    });
   });
 });

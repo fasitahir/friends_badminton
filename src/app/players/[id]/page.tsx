@@ -496,7 +496,7 @@ export default async function PlayerProfilePage({
                 return (
                   <Link
                     key={set.id}
-                    href={`/sessions/${set.session_id}`}
+                    href={`/sessions/${set.session_id}#set-${set.id}`}
                     className="flex items-center gap-2.5 sm:gap-3 p-3 border border-border bg-secondary/40 hover:border-accent transition-colors"
                     style={{ borderRadius: "var(--radius-sm)" }}
                   >

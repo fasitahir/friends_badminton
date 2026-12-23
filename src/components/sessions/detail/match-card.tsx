@@ -26,6 +26,7 @@ interface MatchCardProps {
   sessionId: string;
   isAdmin?: boolean;
   isSuperAdmin?: boolean;
+  highlightedSetId?: string | null;
   onEdit: (match: MatchWithDetails) => void;
   onDeleted: () => void;
 }
@@ -36,6 +37,7 @@ export function MatchCard({
   sessionId,
   isAdmin,
   isSuperAdmin,
+  highlightedSetId,
   onEdit,
   onDeleted,
 }: MatchCardProps) {
@@ -135,6 +137,7 @@ export function MatchCard({
         <div className="flex flex-col gap-2">
           {games.length > 0 ? (
             games.map((g) => {
+              const isHighlightedSet = highlightedSetId === g.id;
               const p1Won = g.winning_pair_id === g.pair1_id;
               const p2Won = g.winning_pair_id === g.pair2_id;
               const p1Delta = g.pair1_elo_change;
@@ -153,7 +156,12 @@ export function MatchCard({
               return (
                 <div
                   key={g.id}
-                  className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4 p-2.5 sm:p-3 border border-border bg-secondary/35"
+                  id={`set-${g.id}`}
+                  className={`scroll-mt-24 grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4 p-2.5 sm:p-3 border transition-[border-color,background-color,box-shadow] duration-300 target:border-accent target:ring-2 target:ring-accent/35 ${
+                    isHighlightedSet
+                      ? "border-accent ring-2 ring-accent/35 bg-accent/10"
+                      : "border-border bg-secondary/35"
+                  }`}
                   style={{ borderRadius: "var(--radius-sm)" }}
                 >
                   {/* Side 1 */}

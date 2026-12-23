@@ -8,7 +8,9 @@ import {
   Users,
   Activity,
   TrendingDown,
+  ChevronRight,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import type { RecordEntry, Records } from "@/lib/supabase/types";
 
 const recordCards: Array<{
@@ -131,33 +133,61 @@ function RecordCard({
       <div className="flex flex-col">
         {entries.length > 0 ? (
           entries.map((entry, index) => {
+            const isLinked = Boolean(entry.href);
             const row = (
-              <div className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40 group">
+              <div
+                className={cn(
+                  "flex items-center gap-3 px-4 py-3 transition-colors",
+                  isLinked && "hover:bg-muted/40 group cursor-pointer"
+                )}
+              >
                 <span className="w-5 font-mono text-[11px] text-muted-foreground tabular-nums shrink-0">
                   {String(index + 1).padStart(2, "0")}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium text-foreground group-hover:text-accent transition-colors">
+                  <span
+                    className={cn(
+                      "block truncate text-sm font-medium text-foreground",
+                      isLinked && "group-hover:text-accent transition-colors"
+                    )}
+                  >
                     {entry.label}
                   </span>
                   <span className="block truncate text-[11px] text-muted-foreground font-mono">
                     {entry.detail}
                   </span>
                 </div>
-                <div className="shrink-0 text-right tabular-nums">
-                  <span className="block font-mono text-lg font-semibold leading-none text-foreground">
-                    {entry.value}
-                  </span>
-                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-mono">
-                    {suffix}
-                  </span>
+                <div className="shrink-0 flex items-center gap-1.5">
+                  <div className="text-right tabular-nums">
+                    <span className="block font-mono text-lg font-semibold leading-none text-foreground">
+                      {entry.value}
+                    </span>
+                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-mono">
+                      {suffix}
+                    </span>
+                  </div>
+                  {isLinked && (
+                    <ChevronRight
+                      className="size-3.5 text-muted-foreground/50 group-hover:text-accent transition-colors shrink-0"
+                      aria-hidden="true"
+                    />
+                  )}
                 </div>
               </div>
             );
 
             return (
               <div key={entry.id} className="border-b border-border/60 last:border-b-0">
-                {entry.href ? <Link href={entry.href}>{row}</Link> : row}
+                {entry.href ? (
+                  <Link
+                    href={entry.href}
+                    className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  >
+                    {row}
+                  </Link>
+                ) : (
+                  row
+                )}
               </div>
             );
           })
