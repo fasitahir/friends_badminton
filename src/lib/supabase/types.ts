@@ -111,11 +111,15 @@ export type MatchWithGames = Match & {
   })[];
 };
 
-/** A player plus streak, 5-set form, and recent-Elo data computed on the dashboard. */
+/** A player plus full set record, streak, 5-set form, and recent-Elo data computed on the dashboard. */
 export type EnrichedPlayer = Player & {
   winStreak: number;
   lossStreak: number;
   totalSets: number;
+  setsWon?: number;
+  setsLost?: number;
+  winRate?: number;
+  peakElo?: number;
   sparkline: number[];
   recentForm?: ("W" | "L")[];
 };

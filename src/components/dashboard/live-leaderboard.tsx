@@ -2,30 +2,55 @@
 
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { EloTrend } from "./elo-trend";
-import { Sparkline } from "./sparkline";
-import { LeaderboardRow } from "./leaderboard-row";
+import {
+  LeaderboardRow,
+  StandingsHeaderRow,
+  type StandingsPrimaryStat,
+} from "./leaderboard-row";
 import type { EnrichedPlayer } from "@/lib/supabase/types";
 
 export function LiveLeaderboard({
   players,
   eloLeaderId,
+  sortBy = "winRate",
+  onSortChange,
 }: {
   players: EnrichedPlayer[];
   eloLeaderId?: string | null;
+  sortBy?: StandingsPrimaryStat;
+  onSortChange?: (stat: StandingsPrimaryStat) => void;
 }) {
-  const activeRanked = [...players]
-    .filter((p) => p.elo_rating && !p.has_left)
-    .sort((a, b) => b.elo_rating - a.elo_rating);
+  const activePlayers = [...players]
+    .filter((p) => !p.has_left)
+    .sort((a, b) => {
+      if (sortBy === "elo") {
+        return (b.elo_rating ?? 0) - (a.elo_rating ?? 0);
+      }
+      if (sortBy === "wins") {
+        return (
+          (b.setsWon ?? 0) - (a.setsWon ?? 0) ||
+          (b.winRate ?? 0) - (a.winRate ?? 0)
+        );
+      }
+      // Default: Win % (players with sets played ahead of 0-set players)
+      const aPlayed = a.totalSets > 0 ? 1 : 0;
+      const bPlayed = b.totalSets > 0 ? 1 : 0;
+      if (aPlayed !== bPlayed) return bPlayed - aPlayed;
+      return (
+        (b.winRate ?? 0) - (a.winRate ?? 0) ||
+        (b.setsWon ?? 0) - (a.setsWon ?? 0) ||
+        (b.elo_rating ?? 0) - (a.elo_rating ?? 0)
+      );
+    });
 
-  const sortedPlayers = activeRanked.slice(0, 10);
+  const sortedPlayers = activePlayers.slice(0, 10);
 
   if (sortedPlayers.length === 0) {
     return (
       <div className="px-5 py-12 text-center">
-        <p className="text-sm font-medium text-foreground">No ranked players yet</p>
+        <p className="text-sm font-medium text-foreground">No active players yet</p>
         <p className="text-xs text-muted-foreground mt-1">
-          Elo ratings update automatically once your first ranked set is recorded.
+          Add club members and record matches to see all-time records, win rates, and Elo ratings.
         </p>
       </div>
     );
@@ -33,50 +58,42 @@ export function LiveLeaderboard({
 
   return (
     <div className="flex flex-col">
-      {/* Column header row */}
-      <div
-        className="flex items-center gap-3 sm:gap-4 px-4 sm:px-5 py-2 border-b border-border bg-muted/30 text-[11px] font-medium text-muted-foreground"
-        aria-hidden="true"
-      >
-        <span className="w-7 text-center shrink-0">#</span>
-        <span className="flex-1 min-w-0">Player</span>
-        <span className="hidden md:block w-[118px] text-right shrink-0">Last 5</span>
-        <span className="hidden sm:block w-20 text-right shrink-0">Trend</span>
-        <span className="w-16 sm:w-18 text-right shrink-0">Elo</span>
-      </div>
+      <StandingsHeaderRow primaryStat={sortBy} onSortChange={onSortChange} />
 
       <div className="flex flex-col">
-        {sortedPlayers.map((player, idx) => (
-          <LeaderboardRow
-            key={player.id}
-            rank={idx}
-            playerId={player.id}
-            name={player.name}
-            nickname={player.nickname}
-            elo={player.elo_rating}
-            isLeader={idx === 0}
-            isEloLeader={eloLeaderId ? player.id === eloLeaderId : idx === 0}
-            isHighlighted={player.elo_rating >= 700}
-            winStreak={player.winStreak}
-            lossStreak={player.lossStreak}
-            totalSets={player.totalSets}
-            recentForm={player.recentForm}
-            showTier
-            middleSlot={
-              <Sparkline
-                data={player.sparkline}
-                label={`${player.name} recent Elo trend`}
-              />
-            }
-            metricPrimary={Math.round(player.elo_rating)}
-            metricSecondary={<EloTrend elo={player.elo_rating} />}
-          />
-        ))}
+        {sortedPlayers.map((player, idx) => {
+          const setsWon = player.setsWon ?? 0;
+          const setsLost = player.setsLost ?? Math.max(0, player.totalSets - setsWon);
+          const winRate =
+            player.winRate ??
+            (player.totalSets > 0 ? (setsWon / player.totalSets) * 100 : 0);
+
+          return (
+            <LeaderboardRow
+              key={player.id}
+              rank={idx}
+              playerId={player.id}
+              name={player.name}
+              nickname={player.nickname}
+              elo={player.elo_rating}
+              isLeader={idx === 0}
+              isEloLeader={Boolean(eloLeaderId && player.id === eloLeaderId)}
+              setsWon={setsWon}
+              setsLost={setsLost}
+              setsPlayed={player.totalSets}
+              winRate={winRate}
+              winStreak={player.winStreak}
+              lossStreak={player.lossStreak}
+              recentForm={player.recentForm}
+              primaryStat={sortBy}
+            />
+          );
+        })}
       </div>
 
       <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 border-t border-border bg-muted/20 text-xs text-muted-foreground">
         <span className="tabular-nums">
-          Showing top {sortedPlayers.length} of {activeRanked.length} active players
+          Top {sortedPlayers.length} of {activePlayers.length} active players
         </span>
         <Link
           href="/players"

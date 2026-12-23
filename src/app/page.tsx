@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, CalendarDays, Users } from "lucide-react";
+import { CalendarDays, Users } from "lucide-react";
 import {
   getCounts,
   getRecentSessions,
@@ -14,13 +14,9 @@ import {
   computeSessionActivityMap,
   enrichPlayersWithStats,
   extractRecentHighlightSets,
-  getAvatarColor,
 } from "@/lib/player-stats";
 import type { MatchWithGames, Player } from "@/lib/supabase/types";
 import { LeaderboardTabs } from "@/components/dashboard/leaderboard-tabs";
-import { FormStrip } from "@/components/dashboard/form-strip";
-import { Sparkline } from "@/components/dashboard/sparkline";
-import { EloBadge } from "@/components/ui/elo-badge";
 import {
   BroadcastCourtBlueprint,
   TopSeedApex,
@@ -35,16 +31,6 @@ function formatShortDate(dateStr: string) {
   return parsed.toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
-  });
-}
-
-function formatFullDate(dateStr: string) {
-  const parsed = new Date(dateStr);
-  if (Number.isNaN(parsed.getTime())) return dateStr;
-  return parsed.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
   });
 }
 
@@ -94,7 +80,6 @@ export default async function DashboardPage() {
     .sort((a, b) => (b.elo_rating || 0) - (a.elo_rating || 0));
 
   const topEloPlayer = activeRankedPlayers[0] ?? null;
-  const challengers = activeRankedPlayers.slice(1, 3);
   const clubAvgElo =
     activeRankedPlayers.length > 0
       ? Math.round(
@@ -109,11 +94,42 @@ export default async function DashboardPage() {
   );
 
   const latestSession = recentSessions?.[0] ?? null;
-  const latestSessionStats = latestSession ? sessionActivity[latestSession.id] : null;
   const isConfigured = isSupabaseConfigured();
 
-  const hasClubData =
-    (sessionCount ?? 0) > 0 || (matchCount ?? 0) > 0 || activeRankedPlayers.length > 0;
+  const statTiles = [
+    {
+      label: "Sessions",
+      value: String(sessionCount ?? 0),
+      detail: latestSession
+        ? `Latest: ${latestSession.name} · ${formatShortDate(latestSession.date)}`
+        : "No sessions recorded yet",
+      href: "/sessions",
+    },
+    {
+      label: "Matches Logged",
+      value: String(matchCount ?? 0),
+      detail: `${totalCompletedSets} ${totalCompletedSets === 1 ? "set" : "sets"} · ${activeRankedPlayers.length} active players`,
+      href: "/sessions",
+    },
+    {
+      label: `${currentMonthName} Win Rate`,
+      value: topWinRateEntry ? `${topWinRateEntry.win_rate.toFixed(1)}%` : "—",
+      detail: topWinRateEntry
+        ? `${topWinRateEntry.player.name} · ${topWinRateEntry.sets_won}W–${topWinRateEntry.sets_lost}L`
+        : `No sets in ${currentMonthName}`,
+      href: topWinRateEntry ? `/players/${topWinRateEntry.player_id}` : "/players",
+      accent: "win" as const,
+    },
+    {
+      label: "Top Seed",
+      value: topEloPlayer ? String(Math.round(topEloPlayer.elo_rating)) : "—",
+      detail: topEloPlayer
+        ? `${topEloPlayer.name} · ${topEloPlayer.setsWon}W–${topEloPlayer.setsLost}L (${topEloPlayer.winRate.toFixed(0)}%)`
+        : "No ranked players yet",
+      href: topEloPlayer ? `/players/${topEloPlayer.id}` : "/players",
+      accent: "elo" as const,
+    },
+  ];
 
   return (
     <div className="flex flex-col gap-6">
@@ -124,16 +140,9 @@ export default async function DashboardPage() {
             Club Overview
           </h1>
           <p className="text-sm text-muted-foreground tabular-nums">
-            {hasClubData ? (
-              <>
-                {sessionCount ?? 0} {sessionCount === 1 ? "session" : "sessions"} ·{" "}
-                {matchCount ?? 0} {matchCount === 1 ? "match" : "matches"} ·{" "}
-                {totalCompletedSets} {totalCompletedSets === 1 ? "set" : "sets"} ·{" "}
-                {activeRankedPlayers.length} active players
-              </>
-            ) : (
-              "Badminton club standings, recent scorelines, and matchday records"
-            )}
+            {activeRankedPlayers.length > 0
+              ? `Standings, set records, win rates, and Elo ratings · Club avg ${clubAvgElo} Elo`
+              : "Badminton club standings, win rates, recent scorelines, and matchday records"}
           </p>
         </div>
 
@@ -181,274 +190,52 @@ export default async function DashboardPage() {
         </div>
       )}
 
-      {/* Asymmetric Matchday Spotlight Hero (replaces generic 4-box KPI strip) */}
+      {/* Balanced 4-Stat Club Front Strip (Sessions · Matches · Win Rate · Top Seed) */}
       <section
-        aria-label="Club Highlights"
-        className="grid grid-cols-1 lg:grid-cols-12 gap-5"
+        aria-label="Club Summary Statistics"
+        className="relative grid grid-cols-2 lg:grid-cols-4 border border-border bg-card surface-card overflow-hidden"
+        style={{ borderRadius: "var(--radius)" }}
       >
-        {/* Primary Focal Card: Reigning #1 & Title Race (8 cols) */}
-        <div
-          className="lg:col-span-8 relative flex flex-col justify-between border border-border bg-card surface-card overflow-hidden"
-          style={{ borderRadius: "var(--radius)" }}
-        >
-          <BroadcastCourtBlueprint
-            opacity={0.045}
-            showSpecs={false}
-            className="absolute right-0 inset-y-0 w-4/5 sm:w-2/3 h-full"
-          />
+        <BroadcastCourtBlueprint
+          opacity={0.045}
+          showSpecs={false}
+          className="absolute inset-0 size-full"
+        />
+        {statTiles.map((stat) => (
+          <Link
+            key={stat.label}
+            href={stat.href}
+            className="group relative flex flex-col justify-between gap-2 px-4 py-4 sm:px-5 sm:py-5 border-r border-b lg:border-b-0 border-border last:border-r-0 [&:nth-child(2)]:border-r-0 lg:[&:nth-child(2)]:border-r [&:nth-child(3)]:border-b-0 [&:nth-child(4)]:border-b-0 hover:bg-muted/30 transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:outline-none"
+          >
+            <span
+              className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground group-hover:text-foreground transition-colors"
+              style={stat.accent === "elo" ? { color: "var(--color-elo)" } : undefined}
+            >
+              {stat.accent === "elo" && <TopSeedApex size={14} />}
+              <span className="truncate">{stat.label}</span>
+            </span>
 
-          {topEloPlayer ? (
-            <>
-              <div className="relative p-5 sm:p-6 flex flex-col gap-5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                    <TopSeedApex size={15} />
-                    <span>Club Leader</span>
-                  </span>
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    Club avg{" "}
-                    <strong className="font-mono font-semibold text-foreground">
-                      {clubAvgElo}
-                    </strong>
-                  </span>
-                </div>
-
-                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-5">
-                  <div className="flex items-start gap-3.5 min-w-0">
-                    <div
-                      className="size-12 shrink-0 flex items-center justify-center font-heading font-bold text-lg text-white select-none"
-                      style={{
-                        backgroundColor: getAvatarColor(topEloPlayer.name),
-                        borderRadius: "var(--radius-sm)",
-                      }}
-                      aria-hidden="true"
-                    >
-                      {topEloPlayer.name.charAt(0).toUpperCase()}
-                    </div>
-                    <div className="flex flex-col min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <Link
-                          href={`/players/${topEloPlayer.id}`}
-                          className="font-heading text-2xl sm:text-3xl font-semibold tracking-tight text-foreground hover:text-accent transition-colors truncate"
-                        >
-                          {topEloPlayer.name}
-                        </Link>
-                        <EloBadge elo={topEloPlayer.elo_rating} size="xs" />
-                      </div>
-                      <div className="flex items-center flex-wrap gap-x-3 gap-y-1.5 mt-2">
-                        <span className="text-xs text-muted-foreground tabular-nums">
-                          {topEloPlayer.setsWon}W – {topEloPlayer.setsLost}L (
-                          {topEloPlayer.winRate.toFixed(0)}%)
-                        </span>
-                        {topEloPlayer.recentForm.length > 0 && (
-                          <FormStrip form={topEloPlayer.recentForm} size="sm" />
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex sm:flex-col items-baseline sm:items-end justify-between gap-2 shrink-0">
-                    <div className="flex items-baseline gap-2">
-                      <span
-                        className="font-heading text-4xl sm:text-5xl font-bold tracking-tight tabular-nums leading-none"
-                        style={{ color: "var(--color-elo)" }}
-                      >
-                        {Math.round(topEloPlayer.elo_rating)}
-                      </span>
-                      <span className="text-xs font-mono text-muted-foreground">Elo</span>
-                    </div>
-                    <div className="flex items-center gap-2.5">
-                      {challengers[0] ? (
-                        <span className="text-xs text-muted-foreground tabular-nums">
-                          +{Math.max(0, Math.round(topEloPlayer.elo_rating - challengers[0].elo_rating))}{" "}
-                          ahead of {challengers[0].name}
-                        </span>
-                      ) : (
-                        <span className="text-xs text-muted-foreground tabular-nums">
-                          {Math.round(topEloPlayer.elo_rating - 600) >= 0 ? "+" : ""}
-                          {Math.round(topEloPlayer.elo_rating - 600)} from base
-                        </span>
-                      )}
-                      <Sparkline
-                        data={topEloPlayer.sparkline}
-                        label={`${topEloPlayer.name} recent Elo trend`}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {challengers.length > 0 && (
-                <div className="relative grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-border border-t border-border bg-muted/20">
-                  {challengers.map((player, idx) => {
-                    const gap = Math.round(topEloPlayer.elo_rating - player.elo_rating);
-                    return (
-                      <Link
-                        key={player.id}
-                        href={`/players/${player.id}`}
-                        className="group flex items-center justify-between gap-3 px-5 py-3 hover:bg-muted/40 transition-colors"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                            0{idx + 2}
-                          </span>
-                          <span className="text-sm font-medium text-foreground group-hover:text-accent transition-colors truncate">
-                            {player.name}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0 tabular-nums font-mono text-xs">
-                          <span className="font-semibold text-foreground">
-                            {Math.round(player.elo_rating)}
-                          </span>
-                          <span className="text-muted-foreground">−{gap}</span>
-                        </div>
-                      </Link>
-                    );
-                  })}
-                </div>
-              )}
-            </>
-          ) : (
-            <div className="relative p-5 sm:p-6 flex flex-col justify-between gap-5 h-full">
-              <div className="flex flex-col gap-2 max-w-lg">
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                  <TopSeedApex size={15} />
-                  <span>Club Match Centre</span>
-                </span>
-                <h2 className="font-heading text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
-                  Ready for first serve
-                </h2>
-                <p className="text-sm text-muted-foreground leading-relaxed">
-                  Record your first badminton session to unlock live Elo power rankings, 5-set player form, and doubles partnership analytics.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                <Link
-                  href="/sessions"
-                  className="inline-flex items-center gap-1.5 h-9 px-4 text-xs font-medium bg-foreground text-background hover:opacity-90 transition-opacity"
-                  style={{ borderRadius: "var(--radius)" }}
-                >
-                  <span>Go to Sessions</span>
-                  <ArrowRight className="size-3.5" aria-hidden="true" />
-                </Link>
-                <Link
-                  href="/players"
-                  className="inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-medium border border-border bg-background/60 text-foreground hover:border-accent hover:text-accent transition-colors"
-                  style={{ borderRadius: "var(--radius)" }}
-                >
-                  <span>Manage Players</span>
-                </Link>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Secondary Focal Card: Latest Session + Monthly Pace (4 cols) */}
-        <div
-          className="lg:col-span-4 flex flex-col divide-y divide-border border border-border bg-card surface-card overflow-hidden"
-          style={{ borderRadius: "var(--radius)" }}
-        >
-          {/* Top half: Latest Session */}
-          <div className="p-5 flex-1 flex flex-col justify-between gap-2.5">
-            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-              <span className="font-medium">Latest Session</span>
-              {latestSession && (
-                <span className="font-mono tabular-nums">
-                  {formatFullDate(latestSession.date)}
-                </span>
-              )}
+            <div
+              className="font-heading text-3xl sm:text-4xl font-semibold tracking-tight tabular-nums leading-none text-foreground"
+              style={
+                stat.accent === "elo"
+                  ? { color: "var(--color-elo)" }
+                  : stat.accent === "win" && topWinRateEntry
+                    ? { color: "var(--color-win)" }
+                    : undefined
+              }
+            >
+              {stat.value}
             </div>
 
-            {latestSession ? (
-              <Link
-                href={`/sessions/${latestSession.id}`}
-                className="group flex items-end justify-between gap-3"
-              >
-                <div className="min-w-0">
-                  <p className="font-heading text-base sm:text-lg font-semibold tracking-tight text-foreground group-hover:text-accent transition-colors truncate">
-                    {latestSession.name}
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-0.5 tabular-nums">
-                    {latestSessionStats
-                      ? `${latestSessionStats.matches} ${latestSessionStats.matches === 1 ? "match" : "matches"} · ${latestSessionStats.sets} ${latestSessionStats.sets === 1 ? "set" : "sets"}`
-                      : "Open matchday scoresheet"}
-                  </p>
-                </div>
-                <ArrowRight
-                  className="size-4 text-muted-foreground group-hover:text-accent shrink-0 transition-colors mb-0.5"
-                  aria-hidden="true"
-                />
-              </Link>
-            ) : (
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-sm text-muted-foreground">No sessions logged yet</p>
-                <Link
-                  href="/sessions"
-                  className="text-xs font-medium text-foreground hover:text-accent transition-colors shrink-0"
-                >
-                  Sessions →
-                </Link>
-              </div>
-            )}
-          </div>
-
-          {/* Bottom half: Current Month Pace */}
-          <div className="p-5 flex-1 flex flex-col justify-between gap-2.5">
-            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-              <span className="font-medium">{currentMonthName} Pace</span>
-              <span>
-                {eligibleMonthlyPlayers.length > 0 ? "Min 5 sets" : "Monthly leader"}
-              </span>
-            </div>
-
-            {topWinRateEntry ? (
-              <div className="flex flex-col gap-2">
-                <div className="flex items-baseline justify-between gap-3">
-                  <Link
-                    href={`/players/${topWinRateEntry.player_id}`}
-                    className="font-heading text-base sm:text-lg font-semibold tracking-tight text-foreground hover:text-accent transition-colors truncate"
-                  >
-                    {topWinRateEntry.player.name}
-                  </Link>
-                  <span className="font-mono text-xl font-bold tabular-nums text-foreground shrink-0">
-                    {topWinRateEntry.win_rate.toFixed(1)}%
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground tabular-nums">
-                  <span>
-                    {topWinRateEntry.sets_won}W – {topWinRateEntry.sets_lost}L
-                  </span>
-                  <span>{topWinRateEntry.sets_played} sets played</span>
-                </div>
-                <div
-                  className="h-1 w-full bg-muted overflow-hidden"
-                  style={{ borderRadius: "var(--radius-sm)" }}
-                  aria-hidden="true"
-                >
-                  <div
-                    className="h-full"
-                    style={{
-                      width: `${Math.min(100, Math.max(0, topWinRateEntry.win_rate))}%`,
-                      backgroundColor: "var(--accent)",
-                    }}
-                  />
-                </div>
-              </div>
-            ) : (
-              <div className="flex flex-col gap-0.5">
-                <p className="text-sm text-muted-foreground">
-                  No sets recorded in {currentMonthName}
-                </p>
-                <p className="text-xs text-muted-foreground/80 tabular-nums">
-                  {sessionCount ?? 0} sessions · {matchCount ?? 0} total matches
-                </p>
-              </div>
-            )}
-          </div>
-        </div>
+            <p className="text-xs text-muted-foreground truncate tabular-nums">
+              {stat.detail}
+            </p>
+          </Link>
+        ))}
       </section>
 
-      {/* Main Split: Unified Standings + Living Club Rail */}
+      {/* Main Split: All-Stats Standings + Living Club Rail */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-8">
           <LeaderboardTabs

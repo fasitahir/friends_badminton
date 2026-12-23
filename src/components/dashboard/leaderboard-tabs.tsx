@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { HelpCircle } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select,
@@ -21,6 +22,7 @@ import {
   MonthlyLeaderboard,
   type MonthlyBoardEntry,
 } from "@/components/dashboard/monthly-leaderboard";
+import type { StandingsPrimaryStat } from "@/components/dashboard/leaderboard-row";
 import type { MonthlyEntry } from "@/lib/monthly";
 import type { AllTimeStat, EnrichedPlayer } from "@/lib/supabase/types";
 
@@ -41,6 +43,12 @@ function formatMonthLabel(ym: string) {
   });
 }
 
+const SORT_OPTIONS: { key: StandingsPrimaryStat; label: string }[] = [
+  { key: "winRate", label: "Win %" },
+  { key: "wins", label: "Wins" },
+  { key: "elo", label: "Elo" },
+];
+
 export function LeaderboardTabs({
   players,
   availableMonths,
@@ -50,6 +58,7 @@ export function LeaderboardTabs({
   eloLeaderId,
 }: LeaderboardTabsProps) {
   const [activeTab, setActiveTab] = useState<string>("winrate");
+  const [allTimeSort, setAllTimeSort] = useState<StandingsPrimaryStat>("winRate");
   const [selectedMonth, setSelectedMonth] = useState<string>(initialMonth);
   const [entries, setEntries] = useState<MonthlyBoardEntry[]>(initialEntries);
   const [loading, setLoading] = useState(false);
@@ -91,7 +100,7 @@ export function LeaderboardTabs({
         onValueChange={(val) => setActiveTab(String(val))}
         className="w-full gap-0"
       >
-        {/* Single unified toolbar — zero redundant headers */}
+        {/* Single unified toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-border">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="font-heading text-base font-semibold tracking-tight text-foreground">
@@ -105,10 +114,10 @@ export function LeaderboardTabs({
                 Monthly
               </TabsTrigger>
               <TabsTrigger
-                value="elo"
+                value="alltime"
                 className="px-3 py-1 text-xs font-medium"
               >
-                All-Time Elo
+                All-Time
               </TabsTrigger>
             </TabsList>
           </div>
@@ -138,16 +147,42 @@ export function LeaderboardTabs({
                 </SelectContent>
               </Select>
             ) : (
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
-                <span>
-                  Club avg <strong className="font-mono text-foreground font-semibold">{avgElo}</strong>
-                </span>
+              <div className="flex items-center gap-2">
+                <div
+                  className="inline-flex items-center p-0.5 bg-secondary/80 border border-border/70"
+                  role="group"
+                  aria-label="Sort all-time standings"
+                  style={{ borderRadius: "var(--radius-sm)" }}
+                >
+                  {SORT_OPTIONS.map((opt) => {
+                    const active = allTimeSort === opt.key;
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => setAllTimeSort(opt.key)}
+                        aria-pressed={active}
+                        className={cn(
+                          "px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          active
+                            ? "bg-background text-foreground shadow-xs"
+                            : "text-muted-foreground hover:text-foreground"
+                        )}
+                        style={{ borderRadius: "var(--radius-sm)" }}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
                 <Dialog>
                   <DialogTrigger
                     render={
                       <button
                         type="button"
                         aria-label="How Elo rating works"
+                        title={`Club avg Elo: ${avgElo}`}
                         className="text-muted-foreground hover:text-foreground cursor-pointer inline-flex items-center p-1 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                       >
                         <HelpCircle className="size-3.5" aria-hidden="true" />
@@ -161,6 +196,10 @@ export function LeaderboardTabs({
                       </DialogTitle>
                     </DialogHeader>
                     <div className="space-y-3 text-sm text-muted-foreground mt-2">
+                      <div className="flex justify-between border-b border-border pb-2">
+                        <span>Club average</span>
+                        <span className="font-mono text-foreground font-medium">{avgElo}</span>
+                      </div>
                       <div className="flex justify-between border-b border-border pb-2">
                         <span>Starting rating</span>
                         <span className="font-mono text-foreground font-medium">600</span>
@@ -198,8 +237,13 @@ export function LeaderboardTabs({
           />
         </TabsContent>
 
-        <TabsContent value="elo" className="mt-0">
-          <LiveLeaderboard players={players} eloLeaderId={eloLeaderId} />
+        <TabsContent value="alltime" className="mt-0">
+          <LiveLeaderboard
+            players={players}
+            eloLeaderId={eloLeaderId}
+            sortBy={allTimeSort}
+            onSortChange={setAllTimeSort}
+          />
         </TabsContent>
       </Tabs>
     </section>
